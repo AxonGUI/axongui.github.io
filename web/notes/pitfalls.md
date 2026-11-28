@@ -196,15 +196,24 @@
   Defender 扫一遍，冷启动必然慢。修法：改成目录形态（`--onedir`，默认），exe 与依赖留在原地，
   秒开；确实需要单文件时再显式 `--onefile`。
 
-## `axon://` 为什么不能拖视频进度条
+## `axon://` 拖视频进度条：以为要自己实现 Range，其实 Qt 已经做了
 
-- **症状**：`<video src="axon://asset/…">` 能播放，但拖动进度条没反应；大文件断点续传也不行。
-- **根因**：分段响应需要读请求头里的 `Range`，而 `QWebEngineUrlRequestJob` 只暴露
-  `requestUrl()/requestMethod()/requestHeaders()` 的外发侧，服务端拿不到请求头，无法返回 206。
-- **修法**：需要 seek 的媒体别走 `axon://`，用应用自己的 HTTP 服务（`http.server` 或后端框架）
-  提供文件；小图片、PDF、下载类附件继续用 `axon://`。
-- 附带：`fetch()` 能从本机页面读 `axon://`，是因为 scheme 声明了 `CorsEnabled` 且响应带了
-  `Access-Control-Allow-Origin: *`；少任一条就只剩 `<img>` 能用、`fetch` 报 `Failed to fetch`。
+- **最初的判断错了**：以为 `QWebEngineUrlRequestJob` 拿不到请求头，所以 `axon://` 做不了分段响应。
+  实测 `requestHeaders()` 是 `dict[QByteArray, QByteArray]`，`Range` 就在里面，而且 **QtWebEngine
+  自己会处理它**——你把完整设备交给 `job.reply()`，它会把设备 seek 到区间起点、只读区间长度，并生成
+  `206 Partial Content` + `Content-Range`。4096 字节的资产请求 `bytes=100-199` 得到
+  `{status: 206, len: 100, cr: "bytes 100-199/4096"}`。
+- **所以别自己再切一刀**：如果我们同时设 `Content-Range`/`Content-Length` 响应头，Chromium 会把区间
+  再套一层，进程 **core dump**（实测必现）。
+- **两个必须自己处理的边界**：
+  1. **越界区间**（`bytes=999999-` 但文件只有 300000 字节）：不能交给 Qt——它 `QBuffer::seek` 到越界
+     位置后整个进程 **abort**。修法：解析出起点 ≥ 文件长度时提前 `job.fail(RequestFailed)`（浏览器侧
+     看到的是 `400`，不是 206）。
+  2. **后缀区间**（`bytes=-50`）：Qt 会按末尾 50 字节算出正确的 `Content-Range`，但读的时候仍从设备
+     当前位置开始，于是正文是文件头、头写的是文件尾。修法：后缀区间自己把设备 `seek(start)` 再 reply。
+- **不实现的**：多区间（`bytes=0-99,200-299`，multipart/byteranges）按整份回 `200`，RFC 允许。
+- **验证台**：`core-py/tests/run_media_tests.py`（11 条，真 `<video>` + 4 个 fetch 区间），核的是
+  「跳转后 `currentTime` 落在目标」「`seekable` 覆盖全段」「切出来的字节首末位对得上」而不是只看状态码。
 
 ## 为什么 Python 的类型提示不用 pyright
 

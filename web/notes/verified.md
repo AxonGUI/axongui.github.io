@@ -525,3 +525,34 @@ macOS 之前是零读数。现在 `macos.yml` 在 GitHub 的两台原生 runner 
 
 `macos-13`（Intel）已经被 GitHub 退役，写进矩阵里的表现是**任务永远排队**（不报错，就是不开始）。
 现役的 x86_64 标准镜像是 `macos-15-intel`，arm64 是 `macos-latest`。
+
+## `axon://` 的分段响应 / 视频拖动进度条（5.8.1）
+
+验证台：`core-py/tests/run_media_tests.py`（11 条）。它加载一个真的 `<video>`，`src` 是
+`axon://asset/…/sample.webm`（4 秒、160×120、31 KB，放在 `core-py/tests/web/media/`），
+然后既看媒体行为、也看协议字节。
+
+| 检查 | 结果 | 说明 |
+| --- | --- | --- |
+| 元数据可读 | ✅ | `duration = 4`，说明 206 / `Content-Range` 那条路通 |
+| `seekable` 覆盖全段 | ✅ | `seekable.end(0) = 4`（媒体栈知道总长度） |
+| 视频尺寸 | ✅ | `160 × 120` |
+| 跳到 65% | ✅ | 目标 `2.6 s`，落点 `2.6 s`（不是只回到 0） |
+| 跳完能继续播 | ✅ | 播放 350 ms 后 `currentTime` 前进 |
+| 走了 Range 请求 | ✅ | handler 记到 `range_requests = 4` |
+| `bytes=0-99` | ✅ | `206`，100 字节，首字节 `0x1A`（WebM 签名），`Content-Range: bytes 0-99/31210` |
+| `bytes=1000-1099` | ✅ | `206`，切出来的首末字节与文件里那一段对得上 |
+| `bytes=-50` | ✅ | `206`，`Content-Range: bytes 31160-31209/31210`，正文确实是末尾 50 字节 |
+| 越界 `bytes=999999-` | ✅ | `400`、无正文、`rejected_ranges = 1`，**进程没崩** |
+
+三个 Python 版本（3.12.15 / 3.13.18 / 3.14.10）跑同一套：11 / 11；同批次的 49 / 18 / 20 也全过。
+
+### 这条需求最初被判断错了
+
+一开始以为「`axon://` 拿不到请求头，所以做不了分段响应」，文档里甚至写了「视频不能拖」。
+实测 `requestHeaders()` 是 `dict[QByteArray, QByteArray]`，`Range` 就在里面，**而且 Qt 自己会处理**：
+把完整设备交给 `job.reply()`，它 seek 到区间起点、只读区间长度，生成 206 与 `Content-Range`。
+
+真正要自己做的只有两件事：① 越界区间提前 `fail()`（否则 Qt `QBuffer::seek` 越界 → 进程 abort）；
+② 后缀区间（`bytes=-N`）自己 `seek(start)`（否则头写末尾、正文给的是文件头）。细节见
+[坑与内幕](/notes/pitfalls)。

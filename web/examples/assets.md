@@ -97,8 +97,12 @@ AxonAsset.release(url)                          # 确实想立刻腾出来
 ```
 :::
 
-::: warning 不支持 Range
-Qt 的 `QWebEngineUrlRequestJob` 拿不到请求头，所以服务端做不了分段响应：**视频拖动进度条、断点续传、大文件边下边播目前不支持**。需要这些就用应用自己的 HTTP 服务提供文件。
+::: tip 支持 Range（视频能拖）
+`axon://` 支持分段请求：媒体栈发 `Range: bytes=…` 时，框架回 `206 Partial Content` + 正确的
+`Content-Range`，所以**视频拖动进度条、边下边播、断点续传都能用**。两点边界：
+
+- 多区间（`Range: bytes=0-99,200-299`）不实现 multipart；这种请求按整份内容回 `200`（RFC 允许）。
+- 越界区间（起点 ≥ 文件长度）直接拒掉，回 `400`——这是刻意的：放任 Qt 去 seek 越界位置会让渲染进程直接 abort。
 :::
 
 ::: tip 什么时候还是走通道
