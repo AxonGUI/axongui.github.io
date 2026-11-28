@@ -93,8 +93,15 @@ AxonAsset.release(url)                          # when you really want it gone n
 ```
 :::
 
-::: warning No Range support
-Qt's `QWebEngineUrlRequestJob` exposes no request headers, so there is no partial-content response: **video seeking, resumable downloads and progressive playback of large files are not supported**. Use your app's own HTTP server for those.
+::: tip Range is supported (video seeks)
+`axon://` serves partial content: when the media stack asks with `Range: bytes=…` the framework answers
+`206 Partial Content` with a correct `Content-Range`, so **video seeking, progressive playback and resumable
+downloads work**. Two boundaries:
+
+- Multi-range requests (`Range: bytes=0-99,200-299`) are not implemented as multipart; they fall back to a full
+  `200` body, which RFC 7233 allows.
+- Out-of-bounds ranges (start past the end) are rejected with `400` on purpose: letting Qt seek past EOF aborts the
+  renderer process.
 :::
 
 ::: tip When to stay on the channel
