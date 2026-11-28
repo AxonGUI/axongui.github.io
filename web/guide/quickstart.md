@@ -11,7 +11,7 @@
 
 | 需要 | 说明 |
 | --- | --- |
-| Python 3.12 / 3.13 / 3.14 / 3.15 | `python --version` 确认一下（四个版本都有真 WebEngine 验证，见[验证记录](/notes/verified)） |
+| Python 3.12 / 3.13 / 3.14 / 3.15 | `python --version` 确认一下。这四个版本都是**声明支持**的：元数据写 `>=3.12,<3.16`，CI 里每个版本都跑真 WebEngine（见[验证记录](/notes/verified)） |
 | Node.js 20+ | 只有网页侧需要构建（Vue/TypeScript）时才用到；纯 HTML 页面不需要 |
 | Linux 额外依赖 | `sudo apt-get install -y libxkbfile1`（Qt WebEngine 需要，缺了 `import axon` 会直接失败） |
 

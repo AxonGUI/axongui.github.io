@@ -14,7 +14,7 @@ route two if you want to wire it yourself or only need a plain HTML page.
 
 | Need | Notes |
 | --- | --- |
-| Python 3.12 / 3.13 / 3.14 / 3.15 | check with `python --version` (all four are covered by the real-WebEngine verification) |
+| Python 3.12 / 3.13 / 3.14 / 3.15 | check with `python --version`. All four are **declared supported**: metadata says `>=3.12,<3.16` and CI runs real WebEngine on each (see [verification](/en/notes/verified)) |
 | Node.js 20+ | only needed to build the web side (Vue/TypeScript); a plain HTML page does not need it |
 | Extra Linux dependency | `sudo apt-get install -y libxkbfile1` (required by Qt WebEngine — without it `import axon` fails immediately) |
 
