@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine 运行时依赖
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-当前结果：**37 / 37 通过，失败 0**（本机 Linux：`2026-11-23 03:29`，Windows 10 IoT LTSC：同表，见下节）。
+当前结果：**49 / 49 通过，失败 0**（本机 Linux、`axon-gui` 5.8.3，`2026-12-01 08:53`；同一批次多窗口 18 / 18、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
 
 ## JavaScript → Python
 
