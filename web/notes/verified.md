@@ -559,3 +559,16 @@ macOS 之前是零读数。现在 `macos.yml` 在 GitHub 的两台原生 runner 
 真正要自己做的只有两件事：① 越界区间提前 `fail()`（否则 Qt `QBuffer::seek` 越界 → 进程 abort）；
 ② 后缀区间（`bytes=-N`）自己 `seek(start)`（否则头写末尾、正文给的是文件头）。细节见
 [坑与内幕](/notes/pitfalls)。
+
+## Proxy 与 `await`（5.8.3）
+
+`await Axon.<控制器>` 之前会撞上 Promise 规范化读 `then` 的坑（见 pitfalls）。5.8.3 让控制器级与根代理对 `then`/`Symbol` 返回 `undefined`，于是可以直接 `await` 控制器本身。
+
+| 断言 | 结果 | 怎么测的 |
+| --- | --- | --- |
+| `await Axon.tools` 3 秒内落定 | 5 / 5 | `tools/accept_proxy_await.py`（真 QWebChannel，offscreen） |
+| 落定后 `.list()` 仍调到 Python | 同上 | 同上 |
+| 不再抛 `Property then …` | 同上 | 同上 |
+| 属性级 `await Axon.tools.info` 仍是 NOT_FOUND | 同上 | 负对照，证明只挡了控制器级 |
+
+回归：`accept_skeleton.py` 26 / 26（AxonOps 的 `bridge.ts` 已改成直接 `await` 控制器）。

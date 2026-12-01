@@ -204,3 +204,17 @@ clear the quarantine flag with `xattr -dr com.apple.quarantine AxonDocs` before 
 
 `macos-13` (Intel) has been retired by GitHub: putting it in a matrix does not fail, the job just
 **queues forever**. The current x86_64 standard image is `macos-15-intel`; arm64 is `macos-latest`.
+
+## Proxy and `await` (5.8.3)
+
+`await Axon.<controller>` used to trip over promise resolution reading `then` (see pitfalls). 5.8.3 makes the
+controller-level and root proxies return `undefined` for `then`/`Symbol`, so the controller itself can be awaited.
+
+| Assertion | Result | How it was measured |
+| --- | --- | --- |
+| `await Axon.tools` settles within 3 s | 5 / 5 | `tools/accept_proxy_await.py` (real QWebChannel, offscreen) |
+| `.list()` still reaches Python afterwards | same run | same |
+| no more `Property then …` | same run | same |
+| property read `await Axon.tools.info` still NOT_FOUND | same run | negative control, proves only the controller level is guarded |
+
+Regression: `accept_skeleton.py` 26 / 26 (AxonOps's `bridge.ts` now awaits the controller directly).

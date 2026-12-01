@@ -175,3 +175,23 @@ problem.
   Defender to scan it, so cold start is inevitably slow. Fix: use the directory layout (`--onedir`, now the
   default) so the exe and dependencies stay in place and start instantly; `--onefile` remains an explicit
   option.
+
+## `await Axon.controller` throws `Property then of Controller … not found`
+
+**Symptom**: `const calc = await Axon.Calc;` throws `Property then of Controller Calc of Web … not found`, or the
+promise never settles. Always reproducible before 5.8.3.
+
+**Root cause**: to make `await Axon.Calc.counter` a property read, the controller-level proxy returns a function
+with `then/catch/finally` hooked on for **every** property. So `await Axon.Calc` makes promise resolution read
+`then`, find a function, treat the controller as a thenable and call it — which reaches Python as a `getVar("then")`
+and fails (or hangs).
+
+**Fix** (framework 5.8.3): the controller-level proxy and the root `Axon` return `undefined` for `then` and
+`Symbol`. Per the Promise spec a non-callable `then` means "not a thenable", so `await Axon.Calc` resolves to the
+proxy itself. Property-level thenables (`await Axon.Calc.counter`) are unchanged.
+
+**Cost**: a controller or property literally named `then` is unreachable from JS (`Axon.then === undefined`).
+That name belongs to the Promise protocol; any thenable has to give it up.
+
+**Verified by**: `tools/accept_proxy_await.py`, 5/5 against a real QWebChannel (resolves, methods still reach
+Python afterwards, no `then` error, property read still reports NOT_FOUND as a negative control).
