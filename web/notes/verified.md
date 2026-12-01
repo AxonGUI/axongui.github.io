@@ -178,7 +178,7 @@ cd ../.. && python main.py
 | OS / build | Microsoft Windows 10 IoT 企业版 LTSC 10.0.19044.0 |
 | Python | 3.12.10（`InstallAllUsers=0`，装到 `%LOCALAPPDATA%\Programs\Python\Python312`） |
 | PySide6 | 6.11.1（`pyside6` / `PySide6_Essentials` / `PySide6_Addons` / `shiboken6`，`pip --no-index --find-links` 从本地 wheel 装） |
-| 结论 | **37 / 37 通过，失败 0**，harness 退出码 0 |
+| 结论 | **37 / 37 通过，失败 0**，harness 退出码 0（当时验证台 37 条；现在是 49 条，Windows 真机尚未在新档上复跑） |
 | 原始日志 | `verify/windows/axon-win-log.txt` |
 
 Windows 上没有 esbuild，所以用 `python run_web_tests.py --no-build` 复用已构建好的

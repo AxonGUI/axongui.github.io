@@ -146,7 +146,7 @@ per-user install):
 | OS / build | Microsoft Windows 10 IoT Enterprise LTSC 10.0.19044.0 |
 | Python | 3.12.10 (`InstallAllUsers=0`, under `%LOCALAPPDATA%\Programs\Python\Python312`) |
 | PySide6 | 6.11.1 (`pip --no-index --find-links` from local wheels) |
-| Result | **37 / 37 passed, 0 failed**, harness exit code 0 |
+| Result | **37 / 37 passed, 0 failed**, harness exit code 0 (the suite had 37 assertions then; it has 49 now and Windows has not been re-run on the larger suite) |
 | Raw log | `verify/windows/axon-win-log.txt` |
 
 Windows has no esbuild, so it runs `python run_web_tests.py --no-build` against the committed
