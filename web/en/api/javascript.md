@@ -96,6 +96,23 @@ Axon.Calc.counter = 42;
 | `await Axon.Ctl.prop` | read a property (`getVar`) |
 | `Axon.Ctl.prop = v` | write a property (`setVar`), no waiting |
 
+### The controller object itself can be awaited (since 5.8.3)
+
+`Axon.<controller>` can be awaited directly:
+
+```js
+const calc = await Axon.Calc;      // resolves to the controller proxy
+await calc.add(2, 3);              // keep calling methods
+```
+
+Before 5.8.3 this threw `Property then of Controller Calc … not found`: the proxy returned a function with a
+`then` hook for every property, so promise resolution treated the controller as a thenable and called it.
+The controller-level (and root `Axon`) proxy now returns `undefined` for `then` and `Symbol` — a non-callable
+`then` means "not a thenable", so `await` resolves to the proxy itself.
+
+The only cost: **a controller or property literally named `then` is unreachable from JS** (`Axon.then` is
+`undefined`). Property semantics are unchanged: `await Axon.Ctl.prop` still goes through `getVar`.
+
 On timeout the promise rejects with a message like `Timeout Error, py not return in 300ms`. The Python
 call itself keeps running.
 

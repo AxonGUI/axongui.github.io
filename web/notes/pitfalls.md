@@ -377,3 +377,15 @@ arm64 是 `macos-latest`。
 
 顺带一条：macOS 上跑 Qt WebEngine 用 `QT_QPA_PLATFORM=cocoa`，不要用 `offscreen`——
 offscreen 平台的 `isExposed()` 也会返回 True，用它做「窗口是否真的出现」的判据会得到假绿。
+
+## `await Axon.控制器` 报 `Property then of Controller … not found`
+
+**症状**：`const calc = await Axon.Calc;` 抛 `Property then of Controller Calc of Web … not found`，或者 Promise 永远不 settle（取决于调用形态）。5.8.3 之前必现。
+
+**根因**：控制器级代理为了让 `await Axon.Calc.counter` 能读属性，对**任何**属性都返回一个挂过 `then/catch/finally` 的函数。于是 `await Axon.Calc` 触发 Promise 规范化 → 读 `then` → 拿到函数 → 认定它是 thenable → 调用它 → Python 侧收到一次「取控制器 Calc 的 then 变量」，报错或挂死。
+
+**修法**（框架 5.8.3）：控制器级代理与根 `Axon` 对 `then` 与 `Symbol` 返回 `undefined`。按 Promise 规范，`then` 不可调用即视为非 thenable，`await Axon.Calc` 直接落定成代理本身。属性级 thenable（`await Axon.Calc.counter`）保持不变。
+
+**代价**：名字叫 `then` 的控制器或属性在 JS 侧取不到（`Axon.then === undefined`）。这是 Promise 协议占用的名字，任何 thenable 都得让路。
+
+**验收**：`tools/accept_proxy_await.py` 5/5（真 QWebChannel）：落定、落定后 `.list()` 能调通 Python、不再抛 then 的错、属性级读仍报 NOT_FOUND（负对照）。

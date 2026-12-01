@@ -152,6 +152,19 @@ Axon.Calc.counter = 42;
 | `await Axon.Ctl.prop` | 读属性（`getVar`） |
 | `Axon.Ctl.prop = v` | 写属性（`setVar`），不等待 |
 
+### 控制器本身也可以 `await`（5.8.3 起）
+
+`Axon.<控制器>` 这个代理对象本身可以安全地 `await`：
+
+```js
+const calc = await Axon.Calc;      // 落定的就是控制器代理
+await calc.add(2, 3);              // 继续调方法
+```
+
+5.8.3 之前这么写会抛 `Property then of Controller Calc … not found`：代理对任何属性都返回一个挂过 `then` 的函数，Promise 规范化就把控制器当成 thenable 去调用了。现在控制器级（以及根 `Axon`）对 `then` 和 `Symbol` 返回 `undefined`——按规范 `then` 不可调用就不是 thenable，`await` 直接落定成代理本身。
+
+代价只有一个：**名字叫 `then` 的控制器或属性在 JS 侧取不到**（`Axon.then` 是 `undefined`）。属性语义不受影响：`await Axon.Ctl.prop` 仍然走 `getVar`。
+
 超时会 reject，消息形如 `Timeout Error, py not return in 300ms`。Python 侧的调用不会因此中断。
 
 ## `AxonCall` —— 低层调用
