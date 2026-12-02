@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine 运行时依赖
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-当前结果：**61 / 61 通过，失败 0**（本机 Linux、`axon-gui` 5.8.5，`2026-12-02 06:23`；同一批次多窗口 18 / 18、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11）。比 49 条那档多的 12 条是编解码对齐、它补的两个真 bug、两把防漂的锁，以及一条盯协议形状的矩阵（见下面「编解码对齐与协议形状」一节）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
+当前结果：**63 / 63 通过，失败 0**（本机 Linux、`axon-gui` 5.8.6，`2026-12-02 07:00`；同一批次多窗口 **21 / 21**、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11）。比 49 条那档多的 12 条是编解码对齐、它补的两个真 bug、两把防漂的锁，以及一条盯协议形状的矩阵（见下面「编解码对齐与协议形状」一节）；5.8.6 这一批多出 2 条（未知方法/未知属性，盯 reject 文案）与多窗口的 3 条（盯「加载失败要看得见」）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
 
 ## JavaScript → Python
 
@@ -36,8 +36,10 @@ core-py/.venv/bin/python core-py/tests/run_web_tests.py
 | `py2js/setVar` | ✅ | `Axon(web).JSBridge.value = 99` 写 JS 属性 |
 | `py2js/error` | ✅ | JS 抛错 → Python 端 Future 抛 `JSRuntimeError` |
 | `py2js/kwargs` | ✅ | Python 侧 kwargs 以尾部对象参数传到 JS |
+| `js2py/unknown_method` | ✅ | 未知方法 → `AxonRemoteError`/`REMOTE`；`message` 只有一行 `RuntimeError: Property ... not found`，完整 traceback 在 `detail` |
+| `js2py/unknown_property` | ✅ | 未知属性同上（走 `type=get` 的拒绝路径） |
 
-注意：Python 调 JS **方法**时，JS 的返回值这个方向暂不做压缩（明文 JSON 过桥），大返回值会慢一些，但内容完整（`codec/js2py_return_intact` 守着）。
+注意：Python 调 JS **方法**的返回值从 5.8.4 起也走压缩（前端按后端报来的 `supports_codec_ret` 决定是否压），大返回值不再降级成明文过桥；`codec/js2py_return_intact` 守着「压了也要完整」。
 
 ## Store / Event
 
@@ -199,6 +201,18 @@ cd ../.. && python main.py
   —— 说明三种传参（位置参数、`**kwargs`）穿过模板、通道、控制器都正常
 - 生成项目里 `vendor/axon-core/dist` 是自包含的（`promise-retry` / `uuid` / `qwebchannel` 已打进产物），
   所以 `file:` 或 vendor 引用都不需要消费方再装这几个包
+
+## 窗口生命周期与诊断
+
+5.8.6 起「加载失败」不再被当成「加载成功」，多窗口这一档因此多了 3 条断言。它们开一个指向不存在页面的窗口，核对三件事（去掉修复后后两条即红）：
+
+| 断言 | 结果 | 说明 |
+| --- | --- | --- |
+| `load/failure-recorded` | ✅ | `last_load = {"ok": False, "url": "...page.html"}` |
+| `load/failure-not-ready` | ✅ | 失败时 `_page_loaded` 仍为 `False`、`render_crashed` 为 `False`（不是崩溃） |
+| `load/failure-event` | ✅ | Python 侧收到 `loadFailed`，载荷含 `webName` |
+
+对应的排障口径写在指南页「窗口白屏、崩溃与加载失败怎么查」：`last_load` 答「页面本身到了没」、`last_crash` 答「哪个窗口的渲染进程退了」、`loadFinished` 答「页面和通道都好了没」。
 
 ## Windows 10 IoT 企业版 LTSC（真机实测）
 

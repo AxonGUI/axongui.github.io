@@ -4,6 +4,16 @@ This page records what the "written but never run" call sugar turned into once a
 it. Every entry is **symptom → root cause → fix**, so you can match it against older code or a similar
 problem.
 
+## `e.message` is now a single line; the traceback lives in `e.detail` (since 5.8.6)
+
+**Symptom**: code that logged or displayed `e.message` now shows only `ValueError: ...` and no location, or an assertion like "`e.message` contains `File ...`" stops holding after the upgrade.
+
+**Root cause**: Python used to hand the frontend the raw `traceback.format_exc()`, so `e.message` was a multi-line block starting with `Traceback (most recent call last):` and the useful line sat at the end. Since 5.8.6 the payload is "one-line summary + newline + full traceback": `AxonRemoteError.message` takes the first line and `detail` keeps the rest.
+
+**Fix**: upgrade to `axon-gui>=5.8.6` (npm `^1.5.4`). Read `e.detail` for the whole traceback; keep reading the first line of `e.message` when you only need the error type — it now looks like the last line of a Python traceback.
+
+**Self-check**: `catch (e) { console.log(e.message, e.detail) }` — `message` should contain no newline and `detail` should contain `Traceback (most recent call last):`.
+
 ## Large arguments from Python to JavaScript arrived as a compressed block (5.4.3 – 5.8.3)
 
 **Symptom**: `Axon(web).SomeController.fn(bigString)` — when `bigString` is ≥256KB and compressible, the JS function receives `{__axon_gz: "<base64>"}` instead of the string: `typeof x` is `object`, `x.length` is `undefined`, and `x.slice(...)` throws. Small arguments and incompressible strings behave fine, so this usually surfaces only on one large-text path.

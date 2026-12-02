@@ -1,3 +1,13 @@
+## `catch` 到的 `e.message` 只剩一行，traceback 在 `e.detail`（5.8.6 起）
+
+**症状**：把 `e.message` 直接写进日志/弹窗的代码，升级到 5.8.6 后只看到 `ValueError: ...` 一行，找不到出错位置；或者代码里断言 `e.message` 含 `File "..."` 就不再成立。
+
+**根因**：以前 Python 把整段 `traceback.format_exc()` 原样送给前端，`e.message` 是以 `Traceback (most recent call last):` 开头的多行文本——关键那行在最后。5.8.6 改成「一行摘要 + 换行 + 完整 traceback」，前端 `AxonRemoteError.message` 取首行，其余进 `detail`。
+
+**修法**：升到 `axon-gui>=5.8.6`（npm `^1.5.4`）。要全文用 `e.detail`；只要判类型就继续读 `e.message` 首行（现在是 Python traceback 的尾行样子）。
+
+**自查**：`catch (e) { console.log(e.message, e.detail) }`——`message` 里不该再有换行，`detail` 里应有 `Traceback (most recent call last):`。
+
 ## 读属性（`type=get`）的返回值：大值不压缩、撞名桶会被前端解开（5.4.3 – 5.8.4）
 
 **症状**：控制器**属性**（不是方法）的值 ≥256KB 时一直明文过桥，带宽白花；更麻烦的是属性值恰好是单键 `{"__axon_gz": "<合法 base64>"}` 对象时，前端会真的 gunzip 它——读到的不是那个对象，而是解压出来的东西。
