@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine 运行时依赖
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-当前结果：**58 / 58 通过，失败 0**（本机 Linux、`axon-gui` 5.8.4，`2026-12-02 03:44`；同一批次多窗口 18 / 18、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11）。比 49 条那档多的 9 条是编解码对齐、它补的一个真 bug，以及两把防漂的锁（见下面「编解码对齐」一节）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
+当前结果：**60 / 60 通过，失败 0**（本机 Linux、`axon-gui` 5.8.5，`2026-12-02 05:52`；同一批次多窗口 18 / 18、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11）。比 49 条那档多的 11 条是编解码对齐、它补的两个真 bug，以及两把防漂的锁（见下面「编解码对齐」一节）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
 
 ## JavaScript → Python
 
@@ -49,14 +49,16 @@ core-py/.venv/bin/python core-py/tests/run_web_tests.py
 | `event/js2py` | ✅ | JS `dispatchPYEvent` → Python `AxonEvent` 监听器收到 |
 | `event/loadFinished` | ✅ | 页面加载完成事件恰好派发一次（`count=1`），不丢不重 |
 
-## 编解码对齐（9 条）
+## 编解码对齐（11 条）
 
 `AxonCodec.ts` 与 `AxonCodec.py` 是两份独立实现，靠握手开关 `_js_codec` 对齐：超过
 256 KiB 且压缩比达到 0.9 的值会压成 `{"__axon_gz": ...}`；键名刚好撞上这个标记时，
 两侧都必须再包一层 `{"__axon_esc": ...}` 才传。前 7 条做过变异验证——去掉任一侧的
-`__axon_esc` 包装，对应那条就会红，其余保持绿；后两条防的是另一类漂移：两份实现各自写死的
-常量（阈值、压缩比、两个标记键）只改一边时，行为断言会照过，所以直接比源码，另有一条检查
+`__axon_esc` 包装，对应那条就会红，其余保持绿；另两条防的是另一类漂移：两份实现各自写死的
+常量（阈值、压缩比、两个标记键）只改一边时，行为断言会照过，所以直接比源码，另一条检查
 验证台跑的 `axon-gui` 是否就是这一份源码（venv 停在旧 editable 安装时，测的是旧代码）。
+最后两条盯的是「读属性」这条回程：它此前从不压缩、而且属性值恰好是单键
+`{"__axon_gz": ...}` 时会被前端真的 gunzip（5.8.5 修）；去掉修复即红。
 
 | 断言 | 结果 | 说明 |
 | --- | --- | --- |
@@ -69,6 +71,8 @@ core-py/.venv/bin/python core-py/tests/run_web_tests.py
 | `codec/py2js_large_arg` | ✅ | Python 传 2MB 参数，JS 侧收到的是字符串（5.8.4 修；此前会收到压缩块） |
 | `codec/const_parity` | ✅ | `AxonCodec.ts` 与 `AxonCodec.py` 的阈值 / 压缩比 / 两个标记键逐条相同（读源码比） |
 | `env/installed_matches_source` | ✅ | 跑断言的 `axon-gui` 版本 = `core-py/pyproject.toml` 的版本 |
+| `codec/getvar_big_prop` | ✅ | 读属性（`type=get`）的 300KB 大值必须完整到达 JS |
+| `codec/getvar_escaped_prop` | ✅ | 读属性返回撞名桶时，JS 侧必须仍是对象（不能被真 gunzip 成字符串） |
 
 ## Python 端语法糖
 
@@ -201,7 +205,7 @@ cd ../.. && python main.py
 | OS / build | Microsoft Windows 10 IoT 企业版 LTSC 10.0.19044.0 |
 | Python | 3.12.10（`InstallAllUsers=0`，装到 `%LOCALAPPDATA%\Programs\Python\Python312`） |
 | PySide6 | 6.11.1（`pyside6` / `PySide6_Essentials` / `PySide6_Addons` / `shiboken6`，`pip --no-index --find-links` 从本地 wheel 装） |
-| 结论 | **37 / 37 通过，失败 0**，harness 退出码 0（当时验证台 37 条；现在是 58 条，Windows 真机尚未在新档上复跑） |
+| 结论 | **37 / 37 通过，失败 0**，harness 退出码 0（当时验证台 37 条；现在是 60 条，Windows 真机尚未在新档上复跑） |
 | 原始日志 | `verify/windows/axon-win-log.txt` |
 
 Windows 上没有 esbuild，所以用 `python run_web_tests.py --no-build` 复用已构建好的

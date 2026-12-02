@@ -1,0 +1,29 @@
+name: pr-build
+
+# PR 阶段就构建一次站点：此前只有 push main 的 pages 工作流会构建，
+# 于是坏的变更（断链、坏语法、示例跑不了）合进 main 之后才在线上红。
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: 装依赖
+        working-directory: web
+        run: npm install --no-audit --no-fund
+      - name: 构建站点
+        working-directory: web
+        env:
+          DOCS_BASE: ${{ vars.DOCS_BASE || '/' }}
+        run: npm run docs:build
