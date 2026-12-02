@@ -36,6 +36,29 @@ print("ever crashed:", win.last_crash)  # anything here → renderer problem
 2. **`last_crash` is populated**: the renderer exited. `status` tells you crash vs. killed vs. normal shutdown (`normal: True` is not a fault); `webName` / `url` tell you which window and which page.
 3. **Both fine but calls don't return**: the problem is the channel, not the load. Check that the frontend calls `AxonInit()`, that `onCall` is registered, and whether the call passes a `timeout` (a call without `timeout` waits forever once the channel is gone).
 
+## Frontend and backend version mismatch
+
+The frontend (`axon-gui` on npm) and the backend (`axon-gui` on PyPI) ship independently. When a page loads the npm bundle, it is easy to end up with "Python upgraded, page still on the old bundle".
+
+Since 5.8.7 the handshake makes this observable: the frontend reads `AxonEnv.supports_protocol_version`.
+
+| Value read | Meaning | Behaviour |
+| --- | --- | --- |
+| missing / `0` | backend < 5.8.7 | **large-string compression stays off**, one warning in the browser console |
+| `>= 1` | backend knows the protocol | compression on, all four directions |
+
+```js
+// Seeing this in the page console means the versions disagree:
+// [axon] backend has no protocol_version (probably < 5.8.7); large-string compression disabled
+```
+
+It only disables compression — calls still work. So the symptom is usually not an error but a **wrong shape for large values** (a string arriving as a `{"__axon_gz": ...}` bucket) or noticeably slower transfers. Check the console warning first, then compare both versions:
+
+```bash
+python -c "import importlib.metadata as m; print(m.version('axon-gui'))"  # Python side
+npm ls axon-gui   # page side
+```
+
 ## Reloading after a crash
 
 The default policy reloads after a crash, but stops once it keeps crashing, so a crash-reload loop cannot spin forever:

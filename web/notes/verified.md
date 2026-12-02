@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine 运行时依赖
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-当前结果：**63 / 63 通过，失败 0**（本机 Linux、`axon-gui` 5.8.6，`2026-12-02 07:00`；同一批次多窗口 **21 / 21**、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11）。比 49 条那档多的 12 条是编解码对齐、它补的两个真 bug、两把防漂的锁，以及一条盯协议形状的矩阵（见下面「编解码对齐与协议形状」一节）；5.8.6 这一批多出 2 条（未知方法/未知属性，盯 reject 文案）与多窗口的 3 条（盯「加载失败要看得见」）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
+当前结果：**65 / 65 通过，失败 0**（本机 Linux、`axon-gui` 5.8.7，`2026-12-02 08:18`；同一批次多窗口 **21 / 21**、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11）。比 49 条那档多的 14 条是编解码对齐、它补的两个真 bug、两把防漂的锁、一条盯协议形状的矩阵，以及 5.8.7 新增的两条协议版本断言（见下面「编解码对齐与协议形状」一节）；5.8.6 这一批多出 2 条（未知方法/未知属性，盯 reject 文案）与多窗口的 3 条（盯「加载失败要看得见」）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
 
 ## JavaScript → Python
 
@@ -80,6 +80,8 @@ core-py/.venv/bin/python core-py/tests/run_web_tests.py
 | `codec/getvar_big_prop` | ✅ | 读属性（`type=get`）的 300KB 大值必须完整到达 JS |
 | `codec/getvar_escaped_prop` | ✅ | 读属性返回撞名桶时，JS 侧必须仍是对象（不能被真 gunzip 成字符串） |
 | `protocol/type_matrix` | ✅ | `JSCallType` 的每个成员都必须声明「是否产出返回值 + 由哪条断言覆盖往返」；源码多一个 type 就红 |
+| `protocol/version_parity` | ✅ | `AxonEnv.PROTOCOL_VERSION` 与 `AxonCodec.ts` 的 `PROTOCOL_VERSION` 必须同值（读源码比） |
+| `protocol/mixed_handshake` | ✅ | 把后端伪装成「读不到协议版本」，前端必须关压缩且不补发 `codec(true)`；恢复后重新开启 |
 
 ## Python 端语法糖
 
