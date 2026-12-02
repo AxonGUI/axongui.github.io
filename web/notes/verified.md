@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine 运行时依赖
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-当前结果：**55 / 55 通过，失败 0**（本机 Linux、`axon-gui` 5.8.3，`2026-12-02 02:16`；同一批次多窗口 18 / 18、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11）。比上一档多的 6 条是编解码对齐（见下面「编解码对齐」一节）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
+当前结果：**56 / 56 通过，失败 0**（本机 Linux、`axon-gui` 5.8.4，`2026-12-02 02:33`；同一批次多窗口 18 / 18、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11）。比 49 条那档多的 7 条是编解码对齐与它补的一个真 bug（见下面「编解码对齐」一节）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
 
 ## JavaScript → Python
 
@@ -49,7 +49,7 @@ core-py/.venv/bin/python core-py/tests/run_web_tests.py
 | `event/js2py` | ✅ | JS `dispatchPYEvent` → Python `AxonEvent` 监听器收到 |
 | `event/loadFinished` | ✅ | 页面加载完成事件恰好派发一次（`count=1`），不丢不重 |
 
-## 编解码对齐（6 条）
+## 编解码对齐（7 条）
 
 `AxonCodec.ts` 与 `AxonCodec.py` 是两份独立实现，靠握手开关 `_js_codec` 对齐：超过
 256 KiB 且压缩比达到 0.9 的值会压成 `{"__axon_gz": ...}`；键名刚好撞上这个标记时，
@@ -64,6 +64,7 @@ core-py/.venv/bin/python core-py/tests/run_web_tests.py
 | `codec/js2py_return_intact` | ✅ | JS 方法的大返回值原样到达 |
 | `codec/guard_handshake` | ✅ | 握手关闭时原样返回，不压 |
 | `codec/threshold_and_ratio` | ✅ | 阈值以下不压；压不动时原样 |
+| `codec/py2js_large_arg` | ✅ | Python 传 2MB 参数，JS 侧收到的是字符串（5.8.4 修；此前会收到压缩块） |
 
 ## Python 端语法糖
 

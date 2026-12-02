@@ -4,6 +4,16 @@ This page records what the "written but never run" call sugar turned into once a
 it. Every entry is **symptom → root cause → fix**, so you can match it against older code or a similar
 problem.
 
+## Large arguments from Python to JavaScript arrived as a compressed block (5.4.3 – 5.8.3)
+
+**Symptom**: `Axon(web).SomeController.fn(bigString)` — when `bigString` is ≥256KB and compressible, the JS function receives `{__axon_gz: "<base64>"}` instead of the string: `typeof x` is `object`, `x.length` is `undefined`, and `x.slice(...)` throws. Small arguments and incompressible strings behave fine, so this usually surfaces only on one large-text path.
+
+**Root cause**: when compression landed in 5.4.3, `AxonPYCall._call` started gzipping arguments whenever `_js_codec` was set, but the front end's `AxonPYCallHandler.onCall` never decompressed. That commit's message claimed all four directions were wired; in fact `core-js/lib/AxonPYCallHandler.ts` was untouched, and the `js2py/big_string` check only compared lengths, which hid the gap.
+
+**Fix**: upgrade to `axon-gui>=5.8.4` (npm `^1.5.2`). The same release also compresses return values of JS methods, gated by the `supports_codec_ret` capability flag so mixed old/new pairings fall back to plain text.
+
+**Self-check**: run `codec/py2js_large_arg` in the verification suite on 5.8.4, or compare against an argument below 256KB.
+
 ## JavaScript side
 
 ### `await Axon.Ctl.prop` never resolves (old version)

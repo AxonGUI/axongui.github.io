@@ -1,3 +1,13 @@
+## Python 调 JavaScript 时，大参数被当成压缩块交给用户函数（5.4.3 – 5.8.3）
+
+**症状**：`Axon(web).SomeController.fn(bigString)`，当 `bigString` ≥256KB 且可压缩时，JS 侧函数收到的不是字符串，而是 `{__axon_gz: "<base64>"}` —— `typeof x` 是 `object`、`x.length` 是 `undefined`，接着 `x.slice(...)` 直接抛错。小参数、压不动的字符串都正常，所以常常只在某个大文本场景才炸。
+
+**根因**：5.4.3 引入压缩时，Python 侧 `AxonPYCall._call` 会在 `_js_codec` 为真时把参数压成压缩块，但前端 `AxonPYCallHandler.onCall` 从未解压。那次提交的说明写「出站入站四个方向都接上」，实际 `core-js/lib/AxonPYCallHandler.ts` 一行没改；当时的 `js2py/big_string` 只验长度，正好盖住了这个洞。
+
+**修法**：升到 `axon-gui>=5.8.4`（npm `^1.5.2`）。同一版补上了 JS 方法返回值的压缩，用能力位 `supports_codec_ret` 把关——与老后端/老前端混用时自动退回明文。
+
+**自查**：在 5.8.4 上跑验证台的 `codec/py2js_large_arg`；或把参数换到 256KB 以下对比。
+
 ## twoslash 的类型是常驻显示，不是悬停
 
 **症状**：代码块里写了 `// ^?`，页面上那个类型说明一直挂着不走，悬停反而没有浮层。

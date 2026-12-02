@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine runtime dependency
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-Current result: **55 / 55** assertions pass, together with **18 / 18** multi-window and **20 / 20** crash-recovery / channel-loss checks. The six added since the 49-check run are the codec-parity checks (see "Codec parity" below). macOS (arm64 and x86_64 runners) runs all of them too — see the macOS section at the bottom. (The tables below are the original 37-check snapshot kept for history.)
+Current result: **56 / 56** assertions pass, together with **18 / 18** multi-window and **20 / 20** crash-recovery / channel-loss checks. The seven added since the 49-check run are the codec-parity checks plus the bug they caught (see "Codec parity" below). macOS (arm64 and x86_64 runners) runs all of them too — see the macOS section at the bottom. (The tables below are the original 37-check snapshot kept for history.)
 
 ## JavaScript → Python
 
@@ -53,7 +53,7 @@ Note: when Python calls a JS **method**, the return value is not compressed (it 
 | `event/js2py` | ✅ | `dispatchPYEvent` reaches a Python listener |
 | `event/loadFinished` | ✅ | dispatched exactly once (`count=1`), never lost, never doubled |
 
-## Codec parity (6 checks)
+## Codec parity (7 checks)
 
 `AxonCodec.ts` and `AxonCodec.py` are two independent implementations kept in step by
 the `_js_codec` handshake: values larger than 256 KiB that compress to at most 0.9 of
@@ -69,6 +69,7 @@ mutation-tested: removing either side's `__axon_esc` wrapper turns exactly one o
 | `codec/js2py_return_intact` | ✅ | A large JS method return value arrives intact |
 | `codec/guard_handshake` | ✅ | With the handshake off, values pass through uncompressed |
 | `codec/threshold_and_ratio` | ✅ | Below the threshold: no compression; incompressible: passed through |
+| `codec/py2js_large_arg` | ✅ | Python passes a 2MB argument; JS receives a string (fixed in 5.8.4; it used to receive the compressed block) |
 
 ## Python-side call sugar
 
