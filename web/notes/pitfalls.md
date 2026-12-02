@@ -1,10 +1,20 @@
+## 读属性（`type=get`）的返回值：大值不压缩、撞名桶会被前端解开（5.4.3 – 5.8.4）
+
+**症状**：控制器**属性**（不是方法）的值 ≥256KB 时一直明文过桥，带宽白花；更麻烦的是属性值恰好是单键 `{"__axon_gz": "<合法 base64>"}` 对象时，前端会真的 gunzip 它——读到的不是那个对象，而是解压出来的东西。
+
+**根因**：前端 `returnReceiverDecoded` 对**所有** `resolve` 都解压，而 Python 侧只有方法调用这一支走了 `_maybe_encode`，`type == "get"` 分支漏了。于是「解压」与「压缩」在两个方向上不对齐。
+
+**修法**：升到 `axon-gui>=5.8.5`（npm `^1.5.3`）。同一版把前端解压失败从静默透传改成 `console.warn`，排查时能看出「拿到的不是原值」。
+
+**自查**：在 5.8.5 上跑验证台的 `codec/getvar_big_prop` 与 `codec/getvar_escaped_prop`；或在 5.8.4 上让某个属性返回 `{"__axon_gz": "<gzip('hi') 的 base64>"}`，前端读到的是字符串 `hi` 就说明撞上了。
+
 ## Python 调 JavaScript 时，大参数被当成压缩块交给用户函数（5.4.3 – 5.8.3）
 
 **症状**：`Axon(web).SomeController.fn(bigString)`，当 `bigString` ≥256KB 且可压缩时，JS 侧函数收到的不是字符串，而是 `{__axon_gz: "<base64>"}` —— `typeof x` 是 `object`、`x.length` 是 `undefined`，接着 `x.slice(...)` 直接抛错。小参数、压不动的字符串都正常，所以常常只在某个大文本场景才炸。
 
 **根因**：5.4.3 引入压缩时，Python 侧 `AxonPYCall._call` 会在 `_js_codec` 为真时把参数压成压缩块，但前端 `AxonPYCallHandler.onCall` 从未解压。那次提交的说明写「出站入站四个方向都接上」，实际 `core-js/lib/AxonPYCallHandler.ts` 一行没改；当时的 `js2py/big_string` 只验长度，正好盖住了这个洞。
 
-**修法**：升到 `axon-gui>=5.8.4`（npm `^1.5.2`）。同一版补上了 JS 方法返回值的压缩，用能力位 `supports_codec_ret` 把关——与老后端/老前端混用时自动退回明文。
+**修法**：升到 `axon-gui>=5.8.4`（npm `^1.5.2`；现在建议直接上 `>=5.8.5`，见上一条）。同一版补上了 JS 方法返回值的压缩，用能力位 `supports_codec_ret` 把关——与老后端/老前端混用时自动退回明文。
 
 **自查**：在 5.8.4 上跑验证台的 `codec/py2js_large_arg`；或把参数换到 256KB 以下对比。
 

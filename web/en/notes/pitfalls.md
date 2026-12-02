@@ -10,9 +10,19 @@ problem.
 
 **Root cause**: when compression landed in 5.4.3, `AxonPYCall._call` started gzipping arguments whenever `_js_codec` was set, but the front end's `AxonPYCallHandler.onCall` never decompressed. That commit's message claimed all four directions were wired; in fact `core-js/lib/AxonPYCallHandler.ts` was untouched, and the `js2py/big_string` check only compared lengths, which hid the gap.
 
-**Fix**: upgrade to `axon-gui>=5.8.4` (npm `^1.5.2`). The same release also compresses return values of JS methods, gated by the `supports_codec_ret` capability flag so mixed old/new pairings fall back to plain text.
+**Fix**: upgrade to `axon-gui>=5.8.4` (npm `^1.5.2`; prefer `>=5.8.5` today — see the entry above). The same release also compresses return values of JS methods, gated by the `supports_codec_ret` capability flag so mixed old/new pairings fall back to plain text.
 
 **Self-check**: run `codec/py2js_large_arg` in the verification suite on 5.8.4, or compare against an argument below 256KB.
+
+## Property reads (`type=get`): large values were never compressed, and a colliding key could be decompressed by the front end (5.4.3 – 5.8.4)
+
+**Symptom**: a controller **property** (not a method) whose value is ≥256KB always crossed as plain text — wasted bandwidth. Worse: when the property value happened to be a single-key `{"__axon_gz": "<valid base64>"}` object, the front end genuinely gunzipped it, so you read the decompressed payload instead of your object.
+
+**Root cause**: the front end's `returnReceiverDecoded` decodes **every** `resolve`, but on the Python side only method calls went through `_maybe_encode` — the `type == "get"` branch was missed. Decoding and encoding were therefore not aligned in both directions.
+
+**Fix**: upgrade to `axon-gui>=5.8.5` (npm `^1.5.3`). The same release turns a failed front-end decode from a silent pass-through into a `console.warn`, so "what you got is not the original value" shows up while debugging.
+
+**Self-check**: on 5.8.5 run `codec/getvar_big_prop` and `codec/getvar_escaped_prop` from the test bed; or on 5.8.4 have a property return `{"__axon_gz": "<base64 of gzip('hi')>"}` — if the front end reads the string `hi`, you hit it.
 
 ## JavaScript side
 
