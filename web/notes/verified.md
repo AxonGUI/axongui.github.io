@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine 运行时依赖
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-当前结果：**60 / 60 通过，失败 0**（本机 Linux、`axon-gui` 5.8.5，`2026-12-02 05:52`；同一批次多窗口 18 / 18、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11）。比 49 条那档多的 11 条是编解码对齐、它补的两个真 bug，以及两把防漂的锁（见下面「编解码对齐」一节）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
+当前结果：**61 / 61 通过，失败 0**（本机 Linux、`axon-gui` 5.8.5，`2026-12-02 06:23`；同一批次多窗口 18 / 18、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11）。比 49 条那档多的 12 条是编解码对齐、它补的两个真 bug、两把防漂的锁，以及一条盯协议形状的矩阵（见下面「编解码对齐与协议形状」一节）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
 
 ## JavaScript → Python
 
@@ -49,7 +49,7 @@ core-py/.venv/bin/python core-py/tests/run_web_tests.py
 | `event/js2py` | ✅ | JS `dispatchPYEvent` → Python `AxonEvent` 监听器收到 |
 | `event/loadFinished` | ✅ | 页面加载完成事件恰好派发一次（`count=1`），不丢不重 |
 
-## 编解码对齐（11 条）
+## 编解码对齐与协议形状（12 条）
 
 `AxonCodec.ts` 与 `AxonCodec.py` 是两份独立实现，靠握手开关 `_js_codec` 对齐：超过
 256 KiB 且压缩比达到 0.9 的值会压成 `{"__axon_gz": ...}`；键名刚好撞上这个标记时，
@@ -59,6 +59,10 @@ core-py/.venv/bin/python core-py/tests/run_web_tests.py
 验证台跑的 `axon-gui` 是否就是这一份源码（venv 停在旧 editable 安装时，测的是旧代码）。
 最后两条盯的是「读属性」这条回程：它此前从不压缩、而且属性值恰好是单键
 `{"__axon_gz": ...}` 时会被前端真的 gunzip（5.8.5 修）；去掉修复即红。
+
+最后一条 `protocol/type_matrix` 防的是另一类：**加了一条返回路径却没人给它加断言**（5.8.5 的 `get`
+就是这么漏的）。它从 `AxonJSCall.ts` 读 `JSCallType` 的成员，要求每个成员都声明「是否产出
+返回值 + 由哪条断言覆盖往返」，源码多一个 type、映射表里的断言名被删或改名，都会红。
 
 | 断言 | 结果 | 说明 |
 | --- | --- | --- |
@@ -73,6 +77,7 @@ core-py/.venv/bin/python core-py/tests/run_web_tests.py
 | `env/installed_matches_source` | ✅ | 跑断言的 `axon-gui` 版本 = `core-py/pyproject.toml` 的版本 |
 | `codec/getvar_big_prop` | ✅ | 读属性（`type=get`）的 300KB 大值必须完整到达 JS |
 | `codec/getvar_escaped_prop` | ✅ | 读属性返回撞名桶时，JS 侧必须仍是对象（不能被真 gunzip 成字符串） |
+| `protocol/type_matrix` | ✅ | `JSCallType` 的每个成员都必须声明「是否产出返回值 + 由哪条断言覆盖往返」；源码多一个 type 就红 |
 
 ## Python 端语法糖
 
@@ -205,7 +210,7 @@ cd ../.. && python main.py
 | OS / build | Microsoft Windows 10 IoT 企业版 LTSC 10.0.19044.0 |
 | Python | 3.12.10（`InstallAllUsers=0`，装到 `%LOCALAPPDATA%\Programs\Python\Python312`） |
 | PySide6 | 6.11.1（`pyside6` / `PySide6_Essentials` / `PySide6_Addons` / `shiboken6`，`pip --no-index --find-links` 从本地 wheel 装） |
-| 结论 | **37 / 37 通过，失败 0**，harness 退出码 0（当时验证台 37 条；现在是 60 条，Windows 真机尚未在新档上复跑） |
+| 结论 | **37 / 37 通过，失败 0**，harness 退出码 0（当时验证台 37 条；现在是 61 条，Windows 真机尚未在新档上复跑） |
 | 原始日志 | `verify/windows/axon-win-log.txt` |
 
 Windows 上没有 esbuild，所以用 `python run_web_tests.py --no-build` 复用已构建好的

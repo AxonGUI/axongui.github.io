@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine runtime dependency
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-Current result: **60 / 60** assertions pass, together with **18 / 18** multi-window and **20 / 20** crash-recovery / channel-loss checks. The eleven added since the 49-check run are the codec-parity checks, the two bugs they caught, and two drift guards (see "Codec parity" below). macOS (arm64 and x86_64 runners) runs all of them too — see the macOS section at the bottom. (The tables below are the original 37-check snapshot kept for history.)
+Current result: **61 / 61** assertions pass, together with **18 / 18** multi-window and **20 / 20** crash-recovery / channel-loss checks. The twelve added since the 49-check run are the codec-parity checks, the two bugs they caught, two drift guards, and one matrix that guards the protocol shape (see "Codec parity and protocol shape" below). macOS (arm64 and x86_64 runners) runs all of them too — see the macOS section at the bottom. (The tables below are the original 37-check snapshot kept for history.)
 
 ## JavaScript → Python
 
@@ -53,7 +53,7 @@ Note: when Python calls a JS **method**, the return value is not compressed (it 
 | `event/js2py` | ✅ | `dispatchPYEvent` reaches a Python listener |
 | `event/loadFinished` | ✅ | dispatched exactly once (`count=1`), never lost, never doubled |
 
-## Codec parity (11 checks)
+## Codec parity and protocol shape (12 checks)
 
 `AxonCodec.ts` and `AxonCodec.py` are two independent implementations kept in step by
 the `_js_codec` handshake: values larger than 256 KiB that compress to at most 0.9 of
@@ -68,6 +68,11 @@ The final two cover the property-read return path: it was never compressed, and 
 was a single-key `{"__axon_gz": ...}` object used to be genuinely gunzipped by the front end (fixed in
 5.8.5); removing the fix turns one of them red.
 
+The last one, `protocol/type_matrix`, guards a different failure: **a new return path shipping without
+an assertion** (exactly how `get` was missed in 5.8.5). It reads the members of `JSCallType` from
+`AxonJSCall.ts` and requires each to declare whether it produces a value and which assertion covers its
+round trip — a new type, or a renamed/removed assertion name, turns it red.
+
 | Assertion | Result | What it covers |
 | --- | --- | --- |
 | `codec/handshake_on` | ✅ | `_js_codec` is `True` after the handshake |
@@ -81,6 +86,7 @@ was a single-key `{"__axon_gz": ...}` object used to be genuinely gunzipped by t
 | `env/installed_matches_source` | ✅ | The `axon-gui` running the suite matches `core-py/pyproject.toml` |
 | `codec/getvar_big_prop` | ✅ | A 300KB property read (`type=get`) arrives intact on the JS side |
 | `codec/getvar_escaped_prop` | ✅ | A property whose key collides with the marker stays an object (not gunzipped into a string) |
+| `protocol/type_matrix` | ✅ | Every member of `JSCallType` must declare whether it produces a value and which assertion covers its round trip; adding a type without coverage goes red |
 
 ## Python-side call sugar
 
@@ -177,7 +183,7 @@ per-user install):
 | OS / build | Microsoft Windows 10 IoT Enterprise LTSC 10.0.19044.0 |
 | Python | 3.12.10 (`InstallAllUsers=0`, under `%LOCALAPPDATA%\Programs\Python\Python312`) |
 | PySide6 | 6.11.1 (`pip --no-index --find-links` from local wheels) |
-| Result | **37 / 37 passed, 0 failed**, harness exit code 0 (the suite had 37 assertions then; it has 60 now and Windows has not been re-run on the larger suite) |
+| Result | **37 / 37 passed, 0 failed**, harness exit code 0 (the suite had 37 assertions then; it has 61 now and Windows has not been re-run on the larger suite) |
 | Raw log | `verify/windows/axon-win-log.txt` |
 
 Windows has no esbuild, so it runs `python run_web_tests.py --no-build` against the committed
