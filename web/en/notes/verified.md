@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine runtime dependency
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-Current result: **61 / 61** assertions pass, together with **21 / 21** multi-window and **20 / 20** crash-recovery / channel-loss checks (`axon-gui` 5.8.6). Three of the multi-window checks are new in 5.8.6 and guard that a failed load is visible. The twelve added since the 49-check run are the codec-parity checks, the two bugs they caught, two drift guards, and one matrix that guards the protocol shape (see "Codec parity and protocol shape" below). macOS (arm64 and x86_64 runners) runs all of them too — see the macOS section at the bottom. (The tables below are the original 37-check snapshot kept for history.)
+Current result: **63 / 63** assertions pass, together with **21 / 21** multi-window and **20 / 20** crash-recovery / channel-loss checks (`axon-gui` 5.8.6). Three of the multi-window checks are new in 5.8.6 and guard that a failed load is visible. The twelve added since the 49-check run are the codec-parity checks, the two bugs they caught, two drift guards, and one matrix that guards the protocol shape (see "Codec parity and protocol shape" below). macOS (arm64 and x86_64 runners) runs all of them too — see the macOS section at the bottom. (The tables below are the original 37-check snapshot kept for history.)
 
 ## JavaScript → Python
 
@@ -38,6 +38,8 @@ Current result: **61 / 61** assertions pass, together with **21 / 21** multi-win
 | `py2js/setVar` | ✅ | `Axon(web).JSBridge.value = 99` |
 | `py2js/error` | ✅ | a JS throw surfaces as `JSRuntimeError` |
 | `py2js/kwargs` | ✅ | Python kwargs arrive as the trailing object argument |
+| `js2py/unknown_method` | ✅ | an unknown method rejects as `AxonRemoteError`/`REMOTE`; `message` is a single line `RuntimeError: Property ... not found` and the full traceback is in `detail` |
+| `js2py/unknown_property` | ✅ | same for an unknown property (the `type=get` reject path) |
 
 Note: since 5.8.4 the return value of a JS **method** called from Python is compressed too (the frontend compresses only when the backend advertises `supports_codec_ret`), so large return values no longer fall back to plain JSON; `codec/js2py_return_intact` guards that compression keeps them intact.
 
