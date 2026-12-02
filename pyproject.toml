@@ -1,6 +1,6 @@
 [project]
 name = "axon-docs"
-version = "0.4.9"
+version = "0.4.10"
 description = "Axon 说明书（VitePress 站点 + 可交互示例宿主）"
 requires-python = ">=3.12,<3.16"
 classifiers = [
@@ -10,7 +10,7 @@ classifiers = [
   "Programming Language :: Python :: 3.14",
   "Programming Language :: Python :: 3.15",
 ]
-dependencies = ["axon-gui>=5.8.3"]
+dependencies = ["axon-gui>=5.8.4"]
 
 [project.optional-dependencies]
 build = ["pyinstaller>=6.10"]
