@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine runtime dependency
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-Current result: **56 / 56** assertions pass, together with **18 / 18** multi-window and **20 / 20** crash-recovery / channel-loss checks. The seven added since the 49-check run are the codec-parity checks plus the bug they caught (see "Codec parity" below). macOS (arm64 and x86_64 runners) runs all of them too — see the macOS section at the bottom. (The tables below are the original 37-check snapshot kept for history.)
+Current result: **58 / 58** assertions pass, together with **18 / 18** multi-window and **20 / 20** crash-recovery / channel-loss checks. The nine added since the 49-check run are the codec-parity checks, the bug they caught, and two drift guards (see "Codec parity" below). macOS (arm64 and x86_64 runners) runs all of them too — see the macOS section at the bottom. (The tables below are the original 37-check snapshot kept for history.)
 
 ## JavaScript → Python
 
@@ -53,13 +53,17 @@ Note: when Python calls a JS **method**, the return value is not compressed (it 
 | `event/js2py` | ✅ | `dispatchPYEvent` reaches a Python listener |
 | `event/loadFinished` | ✅ | dispatched exactly once (`count=1`), never lost, never doubled |
 
-## Codec parity (7 checks)
+## Codec parity (9 checks)
 
 `AxonCodec.ts` and `AxonCodec.py` are two independent implementations kept in step by
 the `_js_codec` handshake: values larger than 256 KiB that compress to at most 0.9 of
 their size become `{"__axon_gz": ...}`, and a payload whose own key happens to be that
-marker must be wrapped in `{"__axon_esc": ...}` on both sides. These checks were
-mutation-tested: removing either side's `__axon_esc` wrapper turns exactly one of them red.
+marker must be wrapped in `{"__axon_esc": ...}` on both sides. The first seven were
+mutation-tested: removing either side's `__axon_esc` wrapper turns exactly one of them red. The last
+two guard a different kind of drift: the constants each implementation hard-codes (threshold, ratio,
+the two marker keys) can be changed on one side only while every behavioural assertion still passes,
+so one check compares the two sources and another checks that the `axon-gui` running the suite is
+this very source tree (a stale editable install would test the old code).
 
 | Assertion | Result | What it covers |
 | --- | --- | --- |
@@ -70,6 +74,8 @@ mutation-tested: removing either side's `__axon_esc` wrapper turns exactly one o
 | `codec/guard_handshake` | ✅ | With the handshake off, values pass through uncompressed |
 | `codec/threshold_and_ratio` | ✅ | Below the threshold: no compression; incompressible: passed through |
 | `codec/py2js_large_arg` | ✅ | Python passes a 2MB argument; JS receives a string (fixed in 5.8.4; it used to receive the compressed block) |
+| `codec/const_parity` | ✅ | Threshold, ratio and both marker keys are identical in `AxonCodec.ts` and `AxonCodec.py` (source-level comparison) |
+| `env/installed_matches_source` | ✅ | The `axon-gui` running the suite matches `core-py/pyproject.toml` |
 
 ## Python-side call sugar
 
@@ -166,7 +172,7 @@ per-user install):
 | OS / build | Microsoft Windows 10 IoT Enterprise LTSC 10.0.19044.0 |
 | Python | 3.12.10 (`InstallAllUsers=0`, under `%LOCALAPPDATA%\Programs\Python\Python312`) |
 | PySide6 | 6.11.1 (`pip --no-index --find-links` from local wheels) |
-| Result | **37 / 37 passed, 0 failed**, harness exit code 0 (the suite had 37 assertions then; it has 49 now and Windows has not been re-run on the larger suite) |
+| Result | **37 / 37 passed, 0 failed**, harness exit code 0 (the suite had 37 assertions then; it has 58 now and Windows has not been re-run on the larger suite) |
 | Raw log | `verify/windows/axon-win-log.txt` |
 
 Windows has no esbuild, so it runs `python run_web_tests.py --no-build` against the committed
