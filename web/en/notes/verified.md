@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine runtime dependency
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-Current result: **63 / 63** assertions pass, together with **21 / 21** multi-window and **20 / 20** crash-recovery / channel-loss checks (`axon-gui` 5.8.6). Three of the multi-window checks are new in 5.8.6 and guard that a failed load is visible. The twelve added since the 49-check run are the codec-parity checks, the two bugs they caught, two drift guards, and one matrix that guards the protocol shape (see "Codec parity and protocol shape" below). macOS (arm64 and x86_64 runners) runs all of them too — see the macOS section at the bottom. (The tables below are the original 37-check snapshot kept for history.)
+Current result: **65 / 65** assertions pass, together with **21 / 21** multi-window and **20 / 20** crash-recovery / channel-loss checks (`axon-gui` 5.8.7). Three of the multi-window checks are new in 5.8.6 and guard that a failed load is visible. The fourteen added since the 49-check run are the codec-parity checks, the two bugs they caught, two drift guards, one matrix that guards the protocol shape, and the two protocol-version checks added in 5.8.7 (see "Codec parity and protocol shape" below). macOS (arm64 and x86_64 runners) runs all of them too — see the macOS section at the bottom. (The tables below are the original 37-check snapshot kept for history.)
 
 ## JavaScript → Python
 
@@ -89,6 +89,8 @@ round trip — a new type, or a renamed/removed assertion name, turns it red.
 | `codec/getvar_big_prop` | ✅ | A 300KB property read (`type=get`) arrives intact on the JS side |
 | `codec/getvar_escaped_prop` | ✅ | A property whose key collides with the marker stays an object (not gunzipped into a string) |
 | `protocol/type_matrix` | ✅ | Every member of `JSCallType` must declare whether it produces a value and which assertion covers its round trip; adding a type without coverage goes red |
+| `protocol/version_parity` | ✅ | `AxonEnv.PROTOCOL_VERSION` and the `PROTOCOL_VERSION` in `AxonCodec.ts` must match (source-level comparison) |
+| `protocol/mixed_handshake` | ✅ | With the backend made to look version-less, the frontend must keep compression off and not re-send `codec(true)`; both return after restoring |
 
 ## Python-side call sugar
 
