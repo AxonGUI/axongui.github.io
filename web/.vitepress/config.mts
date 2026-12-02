@@ -167,6 +167,7 @@ const sidebarZh = [
       { text: "架构与消息流", link: "/guide/architecture" },
       { text: "类型补全", link: "/guide/type-generation" },
       { text: "无边框窗口与自绘标题栏", link: "/guide/window-chrome" },
+      { text: "白屏、崩溃与加载失败怎么查", link: "/guide/troubleshooting" },
     ],
   },
   {
@@ -228,6 +229,7 @@ const sidebarEn = [
       { text: "Architecture & message flow", link: "/en/guide/architecture" },
       { text: "Type generation", link: "/en/guide/type-generation" },
       { text: "Frameless window & custom title bar", link: "/en/guide/window-chrome" },
+      { text: "Blank window, crashes & load failures", link: "/en/guide/troubleshooting" },
     ],
   },
   {
