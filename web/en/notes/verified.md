@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine runtime dependency
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-Current result: **49 / 49** assertions pass on Python 3.12 / 3.13 / 3.14 (Linux), together with **18 / 18** multi-window and **20 / 20** crash-recovery / channel-loss checks. macOS (arm64 and x86_64 runners) runs all of them too — see the macOS section at the bottom. (The tables below are the original 37-check snapshot kept for history.)
+Current result: **55 / 55** assertions pass, together with **18 / 18** multi-window and **20 / 20** crash-recovery / channel-loss checks. The six added since the 49-check run are the codec-parity checks (see "Codec parity" below). macOS (arm64 and x86_64 runners) runs all of them too — see the macOS section at the bottom. (The tables below are the original 37-check snapshot kept for history.)
 
 ## JavaScript → Python
 
@@ -39,6 +39,8 @@ Current result: **49 / 49** assertions pass on Python 3.12 / 3.13 / 3.14 (Linux)
 | `py2js/error` | ✅ | a JS throw surfaces as `JSRuntimeError` |
 | `py2js/kwargs` | ✅ | Python kwargs arrive as the trailing object argument |
 
+Note: when Python calls a JS **method**, the return value is not compressed (it crosses as plain JSON). Large return values are slower, but arrive intact (`codec/js2py_return_intact` covers it).
+
 ## Store / Event
 
 | Assertion | Result | Note |
@@ -50,6 +52,23 @@ Current result: **49 / 49** assertions pass on Python 3.12 / 3.13 / 3.14 (Linux)
 | `event/py2js` | ✅ | `dispatch_js_event` reaches a JS `AxonEvent` listener |
 | `event/js2py` | ✅ | `dispatchPYEvent` reaches a Python listener |
 | `event/loadFinished` | ✅ | dispatched exactly once (`count=1`), never lost, never doubled |
+
+## Codec parity (6 checks)
+
+`AxonCodec.ts` and `AxonCodec.py` are two independent implementations kept in step by
+the `_js_codec` handshake: values larger than 256 KiB that compress to at most 0.9 of
+their size become `{"__axon_gz": ...}`, and a payload whose own key happens to be that
+marker must be wrapped in `{"__axon_esc": ...}` on both sides. These checks were
+mutation-tested: removing either side's `__axon_esc` wrapper turns exactly one of them red.
+
+| Assertion | Result | What it covers |
+| --- | --- | --- |
+| `codec/handshake_on` | ✅ | `_js_codec` is `True` after the handshake |
+| `codec/escape_py2js` | ✅ | A Python return value with a `__axon_gz` key is not gunzipped by JS |
+| `codec/escape_js2py` | ✅ | A JS argument with that key is not gunzipped by Python (checked by received type) |
+| `codec/js2py_return_intact` | ✅ | A large JS method return value arrives intact |
+| `codec/guard_handshake` | ✅ | With the handshake off, values pass through uncompressed |
+| `codec/threshold_and_ratio` | ✅ | Below the threshold: no compression; incompressible: passed through |
 
 ## Python-side call sugar
 

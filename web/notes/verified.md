@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine 运行时依赖
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-当前结果：**49 / 49 通过，失败 0**（本机 Linux、`axon-gui` 5.8.3，`2026-12-01 08:53`；同一批次多窗口 18 / 18、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
+当前结果：**55 / 55 通过，失败 0**（本机 Linux、`axon-gui` 5.8.3，`2026-12-02 02:16`；同一批次多窗口 18 / 18、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11）。比上一档多的 6 条是编解码对齐（见下面「编解码对齐」一节）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
 
 ## JavaScript → Python
 
@@ -37,6 +37,8 @@ core-py/.venv/bin/python core-py/tests/run_web_tests.py
 | `py2js/error` | ✅ | JS 抛错 → Python 端 Future 抛 `JSRuntimeError` |
 | `py2js/kwargs` | ✅ | Python 侧 kwargs 以尾部对象参数传到 JS |
 
+注意：Python 调 JS **方法**时，JS 的返回值这个方向暂不做压缩（明文 JSON 过桥），大返回值会慢一些，但内容完整（`codec/js2py_return_intact` 守着）。
+
 ## Store / Event
 
 | 断言 | 结果 | 说明 |
@@ -46,6 +48,22 @@ core-py/.venv/bin/python core-py/tests/run_web_tests.py
 | `event/py2js` | ✅ | Python `dispatch_js_event` → JS `AxonEvent` 监听器收到 |
 | `event/js2py` | ✅ | JS `dispatchPYEvent` → Python `AxonEvent` 监听器收到 |
 | `event/loadFinished` | ✅ | 页面加载完成事件恰好派发一次（`count=1`），不丢不重 |
+
+## 编解码对齐（6 条）
+
+`AxonCodec.ts` 与 `AxonCodec.py` 是两份独立实现，靠握手开关 `_js_codec` 对齐：超过
+256 KiB 且压缩比达到 0.9 的值会压成 `{"__axon_gz": ...}`；键名刚好撞上这个标记时，
+两侧都必须再包一层 `{"__axon_esc": ...}` 才传。这 6 条做过变异验证——去掉任一侧的
+`__axon_esc` 包装，对应那条就会红，其余保持绿。
+
+| 断言 | 结果 | 说明 |
+| --- | --- | --- |
+| `codec/handshake_on` | ✅ | 握手后宿主 `_js_codec` 为 `True` |
+| `codec/escape_py2js` | ✅ | Python 返回值里撞名 `__axon_gz` 的桶不会被 JS 误解压 |
+| `codec/escape_js2py` | ✅ | JS 传参里撞名的桶不会被 Python 误解压（按收到的类型判） |
+| `codec/js2py_return_intact` | ✅ | JS 方法的大返回值原样到达 |
+| `codec/guard_handshake` | ✅ | 握手关闭时原样返回，不压 |
+| `codec/threshold_and_ratio` | ✅ | 阈值以下不压；压不动时原样 |
 
 ## Python 端语法糖
 
