@@ -28,6 +28,8 @@ serve(new Echo());
 - `serve()` 把方法登记为可调用属性、getter/setter 登记为可读写属性；`async`、`this` 绑定、
   抛出的异常都按协议回给前端。
 - 控制器实例常驻：跨调用保留状态（上面的 `_total` 会一直累加），进程重启才归零。
+- 读不存在的属性、给方法名赋值都会明确报错（`property_not_found` / `property_is_method`）；getter 分类不执行、不触发副作用。
+- 返回值无法序列化为 JSON（BigInt、循环引用）时报 `AxonEncodeError`，进程不崩。
 - 每读到一条请求就起一个处理，多个调用可以并发执行；共享状态要自己加锁或排队。
 - 多个控制器共用一个进程：`serve(new Echo(), new Math())` 或 `serve([echo, math])`，
   它们共享生死——进程退出就一起掉线。

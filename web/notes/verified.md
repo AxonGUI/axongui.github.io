@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine 运行时依赖
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-当前结果：**72 / 72 通过，失败 0**（本机 Linux、`axon-gui` 5.8.9，`2026-12-09 14:10`；同一批次多窗口 **21 / 21**、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11）。5.8.8 新增的 7 条是进程外控制器（`remote/*`）；比 49 条那档多的 14 条是编解码对齐、它补的两个真 bug、两把防漂的锁、一条盯协议形状的矩阵，以及 5.8.7 新增的两条协议版本断言（见下面「编解码对齐与协议形状」一节）；5.8.6 这一批多出 2 条（未知方法/未知属性，盯 reject 文案）与多窗口的 3 条（盯「加载失败要看得见」）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
+当前结果：**72 / 72 通过，失败 0**（本机 Linux、`axon-gui` 5.8.12，`2026-12-09 18:46`；同一批次多窗口 **21 / 21**、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11）。5.8.8 新增的 7 条是进程外控制器（`remote/*`）；比 49 条那档多的 14 条是编解码对齐、它补的两个真 bug、两把防漂的锁、一条盯协议形状的矩阵，以及 5.8.7 新增的两条协议版本断言（见下面「编解码对齐与协议形状」一节）；5.8.6 这一批多出 2 条（未知方法/未知属性，盯 reject 文案）与多窗口的 3 条（盯「加载失败要看得见」）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
 
 ## JavaScript → Python
 
@@ -55,13 +55,13 @@ core-py/.venv/bin/python core-py/tests/run_web_tests.py
 `AXON_REMOTE_ECHO=go python core-py/tests/run_web_tests.py`（两次都是 72 / 72，证明前端代码零改动）。
 一个进程可以挂多个控制器：`AXON_REMOTE_MULTI=node`（或 `go`）时验证台 74 / 74，多出
 `remote/multi_call`、`remote/multi_sibling` 两条。
-Node SDK 与 Go SDK 共用不依赖 Qt 的一致性套件 `sdk/node/conformance.mjs`：单控制器各 15 / 15、
-多控制器各 19 / 19（Go 用 `go -C sdk/go run ./echo` 并设 `AXON_CONFORMANCE_PROFILE=go`）。
+Node SDK 与 Go SDK 共用不依赖 Qt 的一致性套件 `sdk/node/conformance.mjs`：单控制器各 19 / 19、
+多控制器各 23 / 23（Go 用 `go -C sdk/go run ./echo` 并设 `AXON_CONFORMANCE_PROFILE=go`）。5.8.12 起套件多了四条：未知属性、给方法名赋值、1 MiB 大负载往返、`kwargs`（Node 可用、Go 明确拒绝）——两个 SDK 各跑一遍 23 / 23。
 控制器 SDK 是独立 npm 包 `axon-controller`（`axon-gui` 不导出它）；
 入口 `serve(a, b)` 与 Go 的 `axon.Serve(&A{}, &B{})` 同名同义，`axon.Run` 是旧入口名，保留为别名。
 编译后的 Go 二进制、以及 Node 用 SEA 打的单文件（`sdk/node/build-sea.mjs`，约 121 MB）跑同一套断言：
 `go build -o /tmp/axon-echo ./echo` 后 `AXON_CONFORMANCE_PROFILE=go npx axon-conformance /tmp/axon-echo`
-→ `共 15 条, 失败 0 条`；`npx axon-conformance ./dist/sea/echo` 同样 15 / 0。
+→ `共 19 条, 失败 0 条`；`npx axon-conformance ./dist/sea/echo` 同样 19 / 0。
 
 注意：Python 调 JS **方法**的返回值从 5.8.4 起也走压缩（前端按后端报来的 `supports_codec_ret` 决定是否压），大返回值不再降级成明文过桥；`codec/js2py_return_intact` 守着「压了也要完整」。
 
