@@ -166,9 +166,14 @@ const sidebarZh = [
       { text: "快速开始", link: "/guide/quickstart" },
       { text: "架构与消息流", link: "/guide/architecture" },
       { text: "类型补全", link: "/guide/type-generation" },
-      { text: "多语言控制器（进程外）", link: "/guide/remote-controllers" },
       { text: "无边框窗口与自绘标题栏", link: "/guide/window-chrome" },
       { text: "白屏、崩溃与加载失败怎么查", link: "/guide/troubleshooting" },
+    ],
+  },
+  {
+    text: "多语言控制器",
+    items: [
+      { text: "进程外控制器（stdio 协议）", link: "/guide/remote-controllers" },
     ],
   },
   {
@@ -229,9 +234,14 @@ const sidebarEn = [
       { text: "Quickstart", link: "/en/guide/quickstart" },
       { text: "Architecture & message flow", link: "/en/guide/architecture" },
       { text: "Type generation", link: "/en/guide/type-generation" },
-      { text: "Controllers in other languages", link: "/en/guide/remote-controllers" },
       { text: "Frameless window & custom title bar", link: "/en/guide/window-chrome" },
       { text: "Blank window, crashes & load failures", link: "/en/guide/troubleshooting" },
+    ],
+  },
+  {
+    text: "Controllers in other languages",
+    items: [
+      { text: "Out-of-process controllers (stdio protocol)", link: "/en/guide/remote-controllers" },
     ],
   },
   {
