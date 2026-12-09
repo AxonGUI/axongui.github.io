@@ -118,15 +118,17 @@ jobs:
     name: 创建 GitHub Release
     needs: [changes, client]
     runs-on: ubuntu-22.04
-    if: startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.client == 'true'
+    # 只改站点内容的发版也建 Release（只是不带客户端产物）；否则 tag 与 release 会脱节
+    if: startsWith(github.ref, 'refs/tags/v')
     steps:
       - uses: actions/download-artifact@v8
+        if: needs.changes.outputs.client == 'true'
         with:
           path: release
           merge-multiple: true
       - uses: softprops/action-gh-release@v3
         with:
-          files: release/*
+          files: ${{ needs.changes.outputs.client == 'true' && 'release/*' || '' }}
           generate_release_notes: true
           name: Axon 说明书客户端 ${{ github.ref_name }}
           body: |
