@@ -171,12 +171,6 @@ const sidebarZh = [
     ],
   },
   {
-    text: "多语言控制器",
-    items: [
-      { text: "进程外控制器（stdio 协议）", link: "/guide/remote-controllers" },
-    ],
-  },
-  {
     text: "可交互示例",
     items: [
       {
@@ -200,6 +194,14 @@ const sidebarZh = [
           { text: "大块数据（文件 / 二进制）", link: "/examples/assets" },
         ],
       },
+    ],
+  },
+  {
+    text: "多语言控制器",
+    items: [
+      { text: "概览（stdio 协议）", link: "/guide/remote-controllers" },
+      { text: "Node", link: "/guide/controllers/node" },
+      { text: "Go", link: "/guide/controllers/go" },
     ],
   },
   {
@@ -239,12 +241,6 @@ const sidebarEn = [
     ],
   },
   {
-    text: "Controllers in other languages",
-    items: [
-      { text: "Out-of-process controllers (stdio protocol)", link: "/en/guide/remote-controllers" },
-    ],
-  },
-  {
     text: "Live examples",
     items: [
       { text: "Calling Python", link: "/en/examples/call" },
@@ -256,6 +252,14 @@ const sidebarEn = [
       { text: "Broadcast (all windows)", link: "/en/examples/broadcast" },
       { text: "Cross-window interaction", link: "/en/examples/multi-window" },
       { text: "Big data (files / binary)", link: "/en/examples/assets" },
+    ],
+  },
+  {
+    text: "Controllers in other languages",
+    items: [
+      { text: "Overview (stdio protocol)", link: "/en/guide/remote-controllers" },
+      { text: "Node", link: "/en/guide/controllers/node" },
+      { text: "Go", link: "/en/guide/controllers/go" },
     ],
   },
   {

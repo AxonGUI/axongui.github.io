@@ -9,51 +9,22 @@ Axon.Echo.total = 9;              // write a property
 await Axon.Echo.total;            // read a property
 ```
 
+## Supported SDKs
+
+| Language | Entry point | Guide |
+| --- | --- | --- |
+| Node | `serve(controller, { name })` | [Node controller](/en/guide/controllers/node) |
+| Go | `axon.Serve(&Controller{})` | [Go controller](/en/guide/controllers/go) |
+
+C#/.NET and Rust SDKs are planned. The protocol is language-agnostic: whatever language you
+wire up first, prove it with the same conformance suite (`core-js/sdk/node/conformance.mjs`).
+
 ## Three steps
 
 ### 1. Write the controller
 
-#### Node
-
-```js
-// echo.mjs
-import { serve } from "axon-gui/controller";
-
-class Echo {
-  constructor() { this.total = 0; }
-  add(a, b) { return a + b; }
-  get_total() { return this.total; }
-}
-
-serve(new Echo(), { name: "Echo" });
-```
-
-#### Go
-
-```go
-package main
-
-import axon "github.com/AxonGUI/Axon/sdk/go"
-
-type Echo struct{ Total float64 `axon:"total"` }
-
-func (e *Echo) Add(a, b float64) float64 { return a + b }
-func (e *Echo) Get_total() float64       { return e.Total }
-
-func main() { axon.Serve(&Echo{}) }
-```
-
-Exported methods and fields are registered automatically with the first letter
-lowercased (`Add` → `add`, `Total` → `total`); tag a field with `axon:"name"` to
-rename it; a method returning `error` surfaces as an exception in the frontend.
-
-Go's `axon.Serve()` is the same name and meaning as Node's `serve()`: put the controller on
-stdio. `axon.Run` is the old v0.1.0 name, kept as a deprecated alias.
-
-`serve()` registers the instance's methods as callable properties and the remaining fields as
-read/write properties. `async` methods, `this` binding and thrown exceptions are all carried
-back to the frontend by the protocol.
-
+Copy one from the [Node](/en/guide/controllers/node) or [Go](/en/guide/controllers/go) page.
+Two things are always true: the process serves over stdio, and its first line must be `hello`.
 
 ### 2. Register it
 
@@ -66,8 +37,17 @@ AxonController.register(
 )
 ```
 
-Registration does not start the process: it is spawned on the first call and reused
-afterwards. If it exits unexpectedly, the next call starts it again.
+For a Go controller, swap the kind and the command:
+
+```python
+AxonController.register(
+    RemoteController("Echo", "go", ["-C", "/repo/sdk/go", "run", "./echo"]),
+    id="Echo",
+)
+```
+
+Registration does not start the process: it is spawned on the first call and reused afterwards.
+If it exits unexpectedly, the next call starts it again.
 
 ### 3. Call it
 
@@ -111,5 +91,6 @@ Two easy mistakes:
 
 - Startup timeout: run the command by hand and make sure the first line is `hello`.
 - Version mismatch: the error carries both versions; upgrade either the SDK or the host.
-- To check the wire format: `node node_modules/axon-gui/sdk/node/conformance.mjs node echo.mjs`.
-  The suite does not need Qt; an SDK in any language that passes it counts as wired up.
+- To check the wire format: `node node_modules/axon-gui/sdk/node/conformance.mjs node echo.mjs`
+  (for Go add `AXON_CONFORMANCE_PROFILE=go` and use `go -C sdk/go run ./echo`). The suite does
+  not need Qt; an SDK in any language that passes it counts as wired up.
