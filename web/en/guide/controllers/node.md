@@ -80,6 +80,7 @@ node node_modules/axon-controller/build-sea.mjs --entry multi.mjs --out dist/sea
 
 ```python
 AxonController.register(RemoteControllers("/opt/app/bin/multi", []))
+# or during development: RemoteControllers("node", ["multi.mjs"])
 ```
 
 Notes:
