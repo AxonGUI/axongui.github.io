@@ -58,7 +58,7 @@ The same assertions run with the controller swapped to a Node or Go process:
 so the frontend code is unchanged. You can also host several controllers in one process: with
 `AXON_REMOTE_MULTI=node` (or `go`) the bed runs 74 / 74, adding
 `remote/multi_call` and `remote/multi_sibling`.
-The Node and Go SDKs share the Qt-free conformance suite `sdk/node/conformance.mjs` — 21 / 21 (Node, Go, C#) with
+The Node and Go SDKs share the Qt-free conformance suite `sdk/node/conformance.mjs` — 21 / 21 (Node, Go, C#, Rust) with
 one controller, 25 / 25 with several (for Go run `go -C sdk/go run ./echo` with
 `AXON_CONFORMANCE_PROFILE=go`). Since 5.8.13 the suite has six more checks than 5.8.11: unknown property,
 assigning to a method name, a 1 MiB round trip, and `kwargs` (Node accepts, Go rejects loudly) —

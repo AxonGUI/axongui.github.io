@@ -203,6 +203,7 @@ const sidebarZh = [
       { text: "Node", link: "/guide/controllers/node" },
       { text: "Go", link: "/guide/controllers/go" },
       { text: "C# / .NET", link: "/guide/controllers/csharp" },
+      { text: "Rust", link: "/guide/controllers/rust" },
     ],
   },
   {
@@ -262,6 +263,7 @@ const sidebarEn = [
       { text: "Node", link: "/en/guide/controllers/node" },
       { text: "Go", link: "/en/guide/controllers/go" },
       { text: "C# / .NET", link: "/en/guide/controllers/csharp" },
+      { text: "Rust", link: "/en/guide/controllers/rust" },
     ],
   },
   {
