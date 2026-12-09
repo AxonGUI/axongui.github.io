@@ -53,14 +53,19 @@ go build -o echo ./echo
 AxonController.register(RemoteController("Echo", "./echo", []))
 ```
 
-多控制器二进制（一个进程里 `axon.Serve(&Echo{}, &Math{})`）用 `RemoteControllers`，
-名字由 hello 里的映射逐个给出：
+多控制器（一个进程里 `axon.Serve(&Echo{}, &Math{})`）用 `RemoteControllers`，名字由 hello 里的映射
+逐个给出。开发期直接借 `go run`，与编译后的二进制完全等价：
 
 ```python
 from axon import AxonController, RemoteControllers
 
+# 开发期：go run 首次要编译，timeout 留点余量
+AxonController.register(
+    RemoteControllers("go", ["-C", "/repo/sdk/go", "run", "./multi"], timeout=60)
+)
+
+# 生产：编译好的二进制
 AxonController.register(RemoteControllers("./multi", []))
-# 或开发期：RemoteControllers("go", ["-C", "sdk/go", "run", "./multi"])
 ```
 
 同一进程里的控制器共享生死；前端调用与单控制器完全一样：`await Axon.Math.mul(3, 4)`。

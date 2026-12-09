@@ -59,14 +59,20 @@ go build -o echo ./echo
 AxonController.register(RemoteController("Echo", "./echo", []))
 ```
 
-For a multi-controller binary (`axon.Serve(&Echo{}, &Math{})` in one process) use
-`RemoteControllers`; names come from the hello map:
+For several controllers in one process (`axon.Serve(&Echo{}, &Math{})`) use
+`RemoteControllers`; names come from the hello map. During development, `go run` works exactly
+like a compiled binary:
 
 ```python
 from axon import AxonController, RemoteControllers
 
+# development: the first go run compiles, so leave some headroom in timeout
+AxonController.register(
+    RemoteControllers("go", ["-C", "/repo/sdk/go", "run", "./multi"], timeout=60)
+)
+
+# production: a compiled binary
 AxonController.register(RemoteControllers("./multi", []))
-# or during development: RemoteControllers("go", ["-C", "sdk/go", "run", "./multi"])
 ```
 
 Controllers in one process share a lifetime; the frontend calls them exactly like a single
