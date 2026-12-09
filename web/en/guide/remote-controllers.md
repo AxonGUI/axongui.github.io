@@ -62,6 +62,9 @@ AxonController.register(
 )
 ```
 
+A compiled controller needs no toolchain — pass the binary path as the command:
+`RemoteController("Echo", "./echo", [])`.
+
 Registration does not start the process: it is spawned on the first call and reused afterwards.
 If it exits unexpectedly, the next call starts it again.
 

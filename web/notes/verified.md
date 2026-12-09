@@ -56,6 +56,7 @@ core-py/.venv/bin/python core-py/tests/run_web_tests.py
 Node SDK 与 Go SDK 共用不依赖 Qt 的一致性套件 `core-js/sdk/node/conformance.mjs`，两边各 14 / 14
 （Go 用 `go -C sdk/go run ./echo` 并设 `AXON_CONFORMANCE_PROFILE=go`）。
 Go 侧入口是 `axon.Serve(&Echo{})`（与 Node `serve()` 同名同义）；`axon.Run` 是 v0.1.0 的旧名，保留为 Deprecated 别名。
+编译后的 Go 二进制同样能跑这套断言（零参数，5.8.10 起）：`go build -o /tmp/axon-echo ./echo` 后 `AXON_CONFORMANCE_PROFILE=go node conformance.mjs /tmp/axon-echo` → `共 14 条, 失败 0 条`。
 
 注意：Python 调 JS **方法**的返回值从 5.8.4 起也走压缩（前端按后端报来的 `supports_codec_ret` 决定是否压），大返回值不再降级成明文过桥；`codec/js2py_return_intact` 守着「压了也要完整」。
 

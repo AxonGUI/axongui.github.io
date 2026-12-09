@@ -24,10 +24,9 @@ func main() { axon.Serve(&Echo{}) }
 `axon.Serve()` 与 Node 的 `serve()` 同名同义：把控制器挂到 stdio 上。
 `axon.Run` 是 v0.1.0 的旧名字，保留为 Deprecated 别名。
 
-生产部署别用 `go run`：`go build -o echo ./echo` 出一个二进制，注册时直接指它
-（`RemoteController("Echo", "./echo", [])`），用户端就不需要 Go 工具链，启动也快。
-
 ## 注册与调用
+
+开发时用 `go run` 最省事：
 
 ```python
 AxonController.register(
@@ -35,6 +34,22 @@ AxonController.register(
     id="Echo",
 )
 ```
+
+生产环境先编译，注册时直接指二进制——用户机器上不需要 Go 工具链，启动也快：
+
+```bash
+go build -o echo ./echo
+```
+
+```python
+AxonController.register(
+    RemoteController("Echo", "./echo", []),
+    id="Echo",
+)
+```
+
+`RemoteController` 的第二个参数就是**可执行文件本身**；`"node"` / `"go"` 只是在开发期
+借用的解释器和工具链。相对路径按宿主进程的工作目录解析，建议写绝对路径，或者传 `cwd=`。
 
 ```js
 await Axon.Echo.add(1, 2);   // 3
@@ -45,7 +60,11 @@ await Axon.Echo.total;       // 9
 ## 一致性套件
 
 ```bash
+# 开发期（借工具链）
 AXON_CONFORMANCE_PROFILE=go node node_modules/axon-gui/sdk/node/conformance.mjs go -C sdk/go run ./echo
+
+# 编译后的二进制（零参数，5.8.10 起支持）
+AXON_CONFORMANCE_PROFILE=go node node_modules/axon-gui/sdk/node/conformance.mjs ./echo
 ```
 
 `AXON_CONFORMANCE_PROFILE=go` 只放宽 traceback 一条（Go 的 panic 栈不带 JS 的函数名），

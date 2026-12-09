@@ -60,6 +60,8 @@ so the frontend code is unchanged. The Node and Go SDKs share the Qt-free confor
 `AXON_CONFORMANCE_PROFILE=go`).
 The Go entry point is `axon.Serve(&Echo{})`, the same name and meaning as Node's `serve()`;
 `axon.Run` is the old v0.1.0 name and stays only as a deprecated alias.
+A compiled Go binary passes the same suite with zero args (since 5.8.10):
+`go build -o /tmp/axon-echo ./echo`, then `AXON_CONFORMANCE_PROFILE=go node conformance.mjs /tmp/axon-echo` → `共 14 条, 失败 0 条`.
 
 Note: since 5.8.4 the return value of a JS **method** called from Python is compressed too (the frontend compresses only when the backend advertises `supports_codec_ret`), so large return values no longer fall back to plain JSON; `codec/js2py_return_intact` guards that compression keeps them intact.
 
