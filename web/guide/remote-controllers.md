@@ -40,11 +40,13 @@ type Echo struct{ Total float64 `axon:"total"` }
 func (e *Echo) Add(a, b float64) float64 { return a + b }
 func (e *Echo) Get_total() float64       { return e.Total }
 
-func main() { axon.Run(&Echo{}) }
+func main() { axon.Serve(&Echo{}) }
 ```
 
 导出的方法/字段自动登记，名字首字母转小写（`Add` → `add`，`Total` → `total`）；
 字段可用 `axon:"名字"` 改登记名；返回 `error` 的方法在前端变成异常。
+
+Go 的 `axon.Serve()` 与 Node 的 `serve()` 同名同义：把控制器挂到 stdio 上；`axon.Run` 是 v0.1.0 的旧名字，保留为 Deprecated 别名。
 
 `serve()` 把实例上的方法自动登记为可调用属性、其余字段登记为可读写属性；
 `async` 方法、`this` 绑定、抛出的异常都会按协议回给前端。

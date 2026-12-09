@@ -40,12 +40,15 @@ type Echo struct{ Total float64 `axon:"total"` }
 func (e *Echo) Add(a, b float64) float64 { return a + b }
 func (e *Echo) Get_total() float64       { return e.Total }
 
-func main() { axon.Run(&Echo{}) }
+func main() { axon.Serve(&Echo{}) }
 ```
 
 Exported methods and fields are registered automatically with the first letter
 lowercased (`Add` → `add`, `Total` → `total`); tag a field with `axon:"name"` to
 rename it; a method returning `error` surfaces as an exception in the frontend.
+
+Go's `axon.Serve()` is the same name and meaning as Node's `serve()`: put the controller on
+stdio. `axon.Run` is the old v0.1.0 name, kept as a deprecated alias.
 
 `serve()` registers the instance's methods as callable properties and the remaining fields as
 read/write properties. `async` methods, `this` binding and thrown exceptions are all carried
