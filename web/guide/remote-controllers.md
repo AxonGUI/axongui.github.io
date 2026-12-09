@@ -9,48 +9,22 @@ Axon.Echo.total = 9;              // 写属性
 await Axon.Echo.total;            // 读属性
 ```
 
+## 支持的 SDK
+
+| 语言 | 入口 | 写法 |
+| --- | --- | --- |
+| Node | `serve(controller, { name })` | [Node 控制器](/guide/controllers/node) |
+| Go | `axon.Serve(&Controller{})` | [Go 控制器](/guide/controllers/go) |
+
+C#/.NET 与 Rust 的 SDK 在规划中；协议本身与语言无关，先接上的语言跑同一套一致性断言
+（`core-js/sdk/node/conformance.mjs`）验收，13 条与 Node 完全相同。
+
 ## 三步接入
 
 ### 1. 写控制器
 
-#### Node
-
-```js
-// echo.mjs
-import { serve } from "axon-gui/controller";
-
-class Echo {
-  constructor() { this.total = 0; }
-  add(a, b) { return a + b; }
-  get_total() { return this.total; }
-}
-
-serve(new Echo(), { name: "Echo" });
-```
-
-#### Go
-
-```go
-package main
-
-import axon "github.com/AxonGUI/Axon/sdk/go"
-
-type Echo struct{ Total float64 `axon:"total"` }
-
-func (e *Echo) Add(a, b float64) float64 { return a + b }
-func (e *Echo) Get_total() float64       { return e.Total }
-
-func main() { axon.Serve(&Echo{}) }
-```
-
-导出的方法/字段自动登记，名字首字母转小写（`Add` → `add`，`Total` → `total`）；
-字段可用 `axon:"名字"` 改登记名；返回 `error` 的方法在前端变成异常。
-
-Go 的 `axon.Serve()` 与 Node 的 `serve()` 同名同义：把控制器挂到 stdio 上；`axon.Run` 是 v0.1.0 的旧名字，保留为 Deprecated 别名。
-
-`serve()` 把实例上的方法自动登记为可调用属性、其余字段登记为可读写属性；
-`async` 方法、`this` 绑定、抛出的异常都会按协议回给前端。
-
+在 [Node](/guide/controllers/node) 或 [Go](/guide/controllers/go) 页里照抄一份。共同点只有两条：
+进程在 stdio 上起服务，第一行必须是 `hello`。
 
 ### 2. 注册
 
@@ -59,6 +33,15 @@ from axon import AxonController, RemoteController
 
 AxonController.register(
     RemoteController("Echo", "node", ["echo.mjs"]),
+    id="Echo",
+)
+```
+
+Go 控制器换 `kind` 与命令即可：
+
+```python
+AxonController.register(
+    RemoteController("Echo", "go", ["-C", "/repo/sdk/go", "run", "./echo"]),
     id="Echo",
 )
 ```
