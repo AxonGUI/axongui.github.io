@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine 运行时依赖
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-当前结果：**65 / 65 通过，失败 0**（本机 Linux、`axon-gui` 5.8.7，`2026-12-02 08:18`；同一批次多窗口 **21 / 21**、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11）。比 49 条那档多的 14 条是编解码对齐、它补的两个真 bug、两把防漂的锁、一条盯协议形状的矩阵，以及 5.8.7 新增的两条协议版本断言（见下面「编解码对齐与协议形状」一节）；5.8.6 这一批多出 2 条（未知方法/未知属性，盯 reject 文案）与多窗口的 3 条（盯「加载失败要看得见」）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
+当前结果：**72 / 72 通过，失败 0**（本机 Linux、`axon-gui` 5.8.8，`2026-12-09 11:41`；同一批次多窗口 **21 / 21**、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11）。5.8.8 新增的 7 条是进程外控制器（`remote/*`）；比 49 条那档多的 14 条是编解码对齐、它补的两个真 bug、两把防漂的锁、一条盯协议形状的矩阵，以及 5.8.7 新增的两条协议版本断言（见下面「编解码对齐与协议形状」一节）；5.8.6 这一批多出 2 条（未知方法/未知属性，盯 reject 文案）与多窗口的 3 条（盯「加载失败要看得见」）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
 
 ## JavaScript → Python
 
@@ -38,6 +38,22 @@ core-py/.venv/bin/python core-py/tests/run_web_tests.py
 | `py2js/kwargs` | ✅ | Python 侧 kwargs 以尾部对象参数传到 JS |
 | `js2py/unknown_method` | ✅ | 未知方法 → `AxonRemoteError`/`REMOTE`；`message` 只有一行 `RuntimeError: Property ... not found`，完整 traceback 在 `detail` |
 | `js2py/unknown_property` | ✅ | 未知属性同上（走 `type=get` 的拒绝路径） |
+
+## 进程外控制器（5.8.8）
+
+| 断言 | 结果 | 说明 |
+| --- | --- | --- |
+| `remote/call` | ✅ | `await Axon.Echo.add(2, 3)` 返回 `5`，控制器在另一个进程里 |
+| `remote/async` | ✅ | Node 控制器的 `async` 返回值正常 resolve |
+| `remote/slow` | ✅ | 50ms 的异步操作不阻塞 Qt 主线程 |
+| `remote/getVar` | ✅ | `await Axon.Echo.total` 读远端属性 |
+| `remote/setVar` | ✅ | `Axon.Echo.total = 9` 写远端属性 |
+| `remote/setVar_visible` | ✅ | 写后用**远端方法** `get_total()` 确认（本地影子属性骗不过这条） |
+| `remote/error` | ✅ | 远端异常 → `AxonRemoteError`/`REMOTE`，`message` 含 `remote-boom` |
+
+同一组断言可把控制器换成 Node 进程再跑：`AXON_REMOTE_ECHO=node python core-py/tests/run_web_tests.py`
+（读数为 72 / 72，证明前端代码零改动）。Node SDK 自带不依赖 Qt 的一致性套件
+`core-js/sdk/node/conformance.mjs`，14 / 14。
 
 注意：Python 调 JS **方法**的返回值从 5.8.4 起也走压缩（前端按后端报来的 `supports_codec_ret` 决定是否压），大返回值不再降级成明文过桥；`codec/js2py_return_intact` 守着「压了也要完整」。
 

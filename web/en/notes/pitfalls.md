@@ -1,3 +1,18 @@
+## Logging to stdout from an external controller corrupts protocol frames (since 5.8.8)
+
+**Symptom**: right after registering a Node/Go controller the first call fails with "the first
+line is not hello" or "protocol version is …", yet running the same command by hand looks fine.
+
+**Root cause**: protocol v1 carries JSONL over stdio and **stdout is protocol-only**. A
+controller's logging (Node's `console.log`, Go's `fmt.Println`, C#'s `Console.WriteLine`) also
+writes to stdout, so a log line lands before `hello` and the host tries to parse it as a frame.
+
+**Fix**: redirect logging to stderr when the controller starts (Node: `console.log =
+console.error`, or write with `process.stderr.write`; Go: `log.SetOutput(os.Stderr)`; C#:
+`Console.SetOut(Console.Error)`). The host forwards the child's stderr to its own stderr.
+
+**Self-check**: `node echo.mjs </dev/null | head -1` should be exactly `{"op":"hello",...}`.
+
 # Known pitfalls and fixes
 
 This page records what the "written but never run" call sugar turned into once a real dependency exercised
