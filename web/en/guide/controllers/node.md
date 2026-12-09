@@ -1,6 +1,6 @@
 # Node controller
 
-The `axon-gui` npm package ships the controller runtime; nothing else is needed.
+The `axon-gui` npm package ships the controller runtime, so no extra npm packages are needed — but the user's machine still needs a `node` binary (the host spawns a child process; it does not embed V8).
 
 ## Write it
 

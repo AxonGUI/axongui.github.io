@@ -19,6 +19,22 @@ await Axon.Echo.total;            // read a property
 C#/.NET and Rust SDKs are planned. The protocol is language-agnostic: whatever language you
 wire up first, prove it with the same conformance suite (`core-js/sdk/node/conformance.mjs`).
 
+## Deployment prerequisites
+
+Controllers are **child processes**, and the command runs on the machine that hosts the Python
+app. So at least one of these has to be present there:
+
+| Language | Needs on the user's machine | Recommendation |
+| --- | --- | --- |
+| Python (in process) | nothing (the host is Python) | — |
+| Node | a `node` runtime | require Node LTS; if you ship the app, either document it or bundle node |
+| Go | the `go` toolchain (with `go run`) or a compiled binary | for production, `go build` a binary: zero runtime deps, faster startup |
+| C# / Rust (planned) | the .NET runtime / nothing (Rust compiles to a binary) | same as Go: prefer self-contained publishing |
+
+If the command is missing, the first call raises a plain `FileNotFoundError` naming the command
+(e.g. `'node'`) — it does not fail silently. Startup timeout, a first line that is not `hello`,
+and protocol-version mismatch all raise errors too, with both versions attached.
+
 ## Three steps
 
 ### 1. Write the controller

@@ -26,6 +26,10 @@ func main() { axon.Serve(&Echo{}) }
 `axon.Serve()` is the same name and meaning as Node's `serve()`: put the controller on stdio.
 `axon.Run` is the old v0.1.0 name and stays only as a deprecated alias.
 
+For production, do not ship `go run`: `go build -o echo ./echo` and point the registration at the
+binary (`RemoteController("Echo", "./echo", [])`) — the user's machine then needs no Go toolchain,
+and startup is faster.
+
 ## Register and call
 
 ```python
