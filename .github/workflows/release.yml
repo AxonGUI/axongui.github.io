@@ -80,7 +80,7 @@ jobs:
       - name: 装 Python 依赖
         run: |
           python -m pip install -U pip
-          python -m pip install "axon-gui>=5.8.11" "pyinstaller>=6.10"
+          python -m pip install "axon-gui>=5.8.15" "pyinstaller>=6.10"
       - name: 构建站点
         working-directory: web
         run: |
