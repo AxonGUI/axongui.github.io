@@ -1,13 +1,26 @@
 # Controllers in other languages (out of process)
 
 Controllers do not have to live in the Python process. Write an ordinary child process in
-Node, Go, C# or Rust, register it, and the frontend call site does not change at all:
+Node or Go (C# and Rust are planned), register it, and the frontend call site does not change
+at all:
 
 ```js
 await Axon.Echo.add(1, 2);        // same semantics as an in-process Python controller
 Axon.Echo.total = 9;              // write a property
 await Axon.Echo.total;            // read a property
 ```
+
+## When to use it
+
+| Situation | Suggestion |
+| --- | --- |
+| Simple logic, fast startup, shares Python state with the host | keep it an in-process Python controller; one process less to deploy |
+| You already have a Node / Go service to expose to the page | out-of-process controller: wrap it in `serve()` / `axon.Serve()` |
+| Heavy computation that would stall the Qt main thread | out of process: calls go over the async channel, the UI thread never waits |
+| A controller crash must not take the host down | out of process: only in-flight calls fail, the next call restarts it |
+
+Out of process is not the "better" option: an extra process means extra deployment and
+debugging cost. Without one of the reasons above, keep the controller in Python.
 
 ## Supported SDKs
 
@@ -16,24 +29,9 @@ await Axon.Echo.total;            // read a property
 | Node | `serve(controller)` / `serve(a, b)` | [Node controller](/en/guide/controllers/node) |
 | Go | `axon.Serve(&Controller{})` / `Serve(&A{}, &B{})` | [Go controller](/en/guide/controllers/go) |
 
-C#/.NET and Rust SDKs are planned. The protocol is language-agnostic: whatever language you
-wire up first, prove it with the same conformance suite (`npx axon-conformance`, from `axon-controller`).
-
-## Deployment prerequisites
-
-Controllers are **child processes**, and the command runs on the machine that hosts the Python
-app. So at least one of these has to be present there:
-
-| Language | Needs on the user's machine | Recommendation |
-| --- | --- | --- |
-| Python (in process) | nothing (the host is Python) | — |
-| Node | a `node` runtime | require Node LTS; if you ship the app, either document it or bundle node |
-| Go | the `go` toolchain (with `go run`) or a compiled binary | for production, `go build` a binary: zero runtime deps, faster startup |
-| C# / Rust (planned) | the .NET runtime / nothing (Rust compiles to a binary) | same as Go: prefer self-contained publishing |
-
-If the command is missing, the first call raises a plain `FileNotFoundError` naming the command
-(e.g. `'node'`) — it does not fail silently. Startup timeout, a first line that is not `hello`,
-and protocol-version mismatch all raise errors too, with both versions attached.
+C#/.NET and Rust SDKs are planned. The protocol is language-agnostic: prove a new binding with
+the same conformance suite (`npx axon-conformance`, from `axon-controller`) — 15 checks for a
+single controller, 19 when several controllers share one process.
 
 ## Three steps
 
@@ -47,30 +45,52 @@ Two things are always true: the process serves over stdio, and its first line mu
 ```python
 from axon import AxonController, RemoteController
 
-AxonController.register(
-    RemoteController("Echo", "node", ["echo.mjs"]),
-    id="Echo",
-)
+# first argument is the name the frontend sees; it must match the name the controller reports
+# (by default the class name, "Echo")
+AxonController.register(RemoteController("Echo", "node", ["echo.mjs"]))
 ```
 
-For a Go controller, swap the kind and the command:
+For a Go controller, swap the command:
 
 ```python
-AxonController.register(
-    RemoteController("Echo", "go", ["-C", "/repo/sdk/go", "run", "./echo"]),
-    id="Echo",
-)
+AxonController.register(RemoteController("Echo", "go", ["-C", "/repo/sdk/go", "run", "./echo"]))
 ```
 
 A compiled controller needs no toolchain — pass the binary path as the command:
 `RemoteController("Echo", "./echo", [])`.
 
-Registration does not start the process: it is spawned on the first call and reused afterwards.
-If it exits unexpectedly, the next call starts it again.
+**Several controllers in one process** use `RemoteControllers`; the names come from the hello map:
+
+```python
+from axon import AxonController, RemoteControllers
+
+AxonController.register(RemoteControllers("./multi", []))
+```
+
+Both forms accept the same options:
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `cwd` | the host's working directory | resolves a relative command/script; set it explicitly |
+| `env` | the host's environment | add/override child environment, e.g. `PATH`, proxies |
+| `timeout` | `10` seconds | startup handshake and each request |
+| `auto_restart` | `True` | restart the process on the next call after a crash |
 
 ### 3. Call it
 
-Nothing differs from an in-process controller — the three lines above are the whole story.
+Nothing differs from an in-process controller — the three lines at the top are the whole story.
+
+## Lifecycle and state
+
+- A **single controller** is not started at registration: the first call spawns it, later calls
+  reuse it. A **multi-controller process** handshakes during registration (the host needs the
+  names up front) and then stays resident.
+- The controller object lives in the child process, so **state survives between calls** (say, a
+  running counter); it resets when the process restarts.
+- Controllers in the same process **share a lifetime**: when the process exits, they all drop.
+- On a crash, in-flight calls fail and the next call restarts the process; with
+  `auto_restart=False` that call fails instead.
+- A single request timing out fails only that request; the process is kept.
 
 ## Semantics
 
@@ -81,34 +101,72 @@ Nothing differs from an in-process controller — the three lines above are the 
 | `await Axon.Echo.total` | property read `total` |
 | `Axon.Echo.total = 9` | property write `total` |
 | controller throws | `AxonRemoteError`, one-line `message`, remote traceback in `detail` |
-| exceeds `timeout` (10s default) | `AxonTimeoutError`, process kept |
+| exceeds `timeout` | `AxonTimeoutError`, process kept |
 | child process exits | in-flight calls fail; the next call restarts it |
 
-Property reads go through the async channel, so the Qt main thread never waits for a round trip.
+Two things people get wrong:
+
+- Property reads go through the async channel, so the Qt main thread never waits for a round trip.
+- Calls to one controller may run **concurrently** (Node and Go both start a handler per line),
+  so shared state inside the controller needs its own locking or queueing.
+
+## Deployment prerequisites
+
+Controllers are **child processes**, and the command runs on the machine that hosts the Python
+app. So at least one of these has to be present there:
+
+| Language | Needs on the user's machine | Recommendation |
+| --- | --- | --- |
+| Python (in process) | nothing (the host is Python) | — |
+| Node | a `node` runtime, or an SEA single-file binary | require Node LTS; or build an SEA per the [Node page](/en/guide/controllers/node) and ship zero runtime deps |
+| Go | the `go` toolchain (with `go run`) or a compiled binary | for production, `go build` a binary: zero runtime deps, faster startup |
+| C# / Rust (planned) | the .NET runtime / nothing (Rust compiles to a binary) | same as Go: prefer self-contained publishing |
+
+If the command is missing, the first call raises a plain `FileNotFoundError` naming the command
+(e.g. `'node'`) — it does not fail silently. Startup timeout, a first line that is not `hello`,
+and protocol incompatibility raise errors too, with both versions attached.
+
+### Shipping inside a desktop client
+
+The controller binary is yours to package; put it where the client can find it (commonly next to
+the executable) and build an absolute path from the executable's directory — never rely on a
+relative path, the client's working directory is not stable:
+
+```python
+import os, sys
+from axon import AxonController, RemoteController
+
+base = os.path.dirname(sys.executable)   # exe directory after a PyInstaller build
+AxonController.register(RemoteController("Echo", os.path.join(base, "echo"), []))
+```
 
 ## Protocol
 
-The wire format has a single source of truth: `spec/controller-v1.md`. One JSON object per line
-over stdio; the controller first sends `hello` (protocol version plus a methods/properties
-self-description), then answers `call` / `get` / `set` with `ok` / `error`.
+The wire format has a single source of truth:
+[`spec/controller.md`](https://github.com/AxonGUI/Axon/blob/main/spec/controller.md). One JSON
+object per line over stdio; the controller first sends `hello` (protocol version plus a
+methods/properties self-description), then answers `call` / `get` / `set` with `ok` / `error`.
 
-Two easy mistakes:
+- **stdout carries the protocol only** — log to stderr. One log line on stdout is a corrupt
+  frame; the child's stderr goes straight to the host's stderr, so it shows up in the terminal
+  or logs.
+- The protocol version is independent of the package version and the host checks the major
+  version; a mismatch fails at startup with both versions in the error.
 
-- **stdout carries the protocol only** — log to stderr. One log line on stdout is a corrupt frame.
-- The protocol version is independent of the package version. The host only accepts controllers
-  with the same major version and reports both versions when they differ.
-
-## Limits (v1)
+## Current limits
 
 - Only "Python host + external controller". Letting another language own the window (replacing
-  PySide6) is out of scope for this version.
+  PySide6) is out of scope.
 - Every property read/write is a round trip; for hot small properties prefer one method call.
 - Events (`AxonEvent`) are Python-side publishing only for now; subscribing from an external
   controller comes later.
 
 ## Troubleshooting
 
-- Startup timeout: run the command by hand and make sure the first line is `hello`.
+- Startup timeout: run the command by hand and make sure the first line is `hello`. The first
+  `go run` compiles, so it can be slow — raise `timeout` or use a compiled binary.
+- Name mismatch: the name in `hello` is the frontend's `Axon.<name>`; the first argument to
+  `RemoteController` must match it.
 - Version mismatch: the error carries both versions; upgrade either the SDK or the host.
 - To check the wire format: `npx axon-conformance node echo.mjs`
   (for Go add `AXON_CONFORMANCE_PROFILE=go` and use `go -C sdk/go run ./echo`). The suite does

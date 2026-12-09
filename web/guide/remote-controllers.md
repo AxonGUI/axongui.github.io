@@ -1,13 +1,24 @@
 # 多语言控制器（进程外）
 
-控制器不必写在 Python 进程里。用 Node、Go、C#、Rust 写一个普通子进程，注册之后
-前端调用方式**一个字都不用改**：
+控制器不必写在 Python 进程里。用 Node、Go（以及规划中的 C#、Rust）写一个普通子进程，
+注册之后前端调用方式**一个字都不用改**：
 
 ```js
 await Axon.Echo.add(1, 2);        // 与进程内 Python 控制器完全同语义
 Axon.Echo.total = 9;              // 写属性
 await Axon.Echo.total;            // 读属性
 ```
+
+## 什么时候用
+
+| 情况 | 建议 |
+| --- | --- |
+| 逻辑简单、启动快、要和宿主共享 Python 状态 | 写成进程内 Python 控制器，少一层进程 |
+| 已经有现成的 Node / Go 服务，想直接暴露给页面 | 进程外控制器，包一层 `serve()` / `axon.Serve()` 即可 |
+| 计算重、容易把 Qt 主线程拖卡 | 进程外：请求走异步通道，主线程不等往返 |
+| 希望控制器崩溃不带走宿主 | 进程外：崩溃只影响在途请求，下一次调用自动重拉 |
+
+进程外不是「更高级」的写法：多一层进程就多一层部署与调试成本，没有上面的理由就用进程内。
 
 ## 支持的 SDK
 
@@ -16,8 +27,80 @@ await Axon.Echo.total;            // 读属性
 | Node | `serve(controller)` / `serve(a, b)` | [Node 控制器](/guide/controllers/node) |
 | Go | `axon.Serve(&Controller{})` / `Serve(&A{}, &B{})` | [Go 控制器](/guide/controllers/go) |
 
-C#/.NET 与 Rust 的 SDK 在规划中；协议本身与语言无关，先接上的语言跑同一套一致性断言
-（`npx axon-conformance`，来自 `axon-controller` 包）验收，15 条与 Node 完全相同。
+C#/.NET 与 Rust 的 SDK 在规划中。协议本身与语言无关，新接一种语言先跑一致性套件
+（`npx axon-conformance`，来自 `axon-controller` 包）：单控制器 15 条，带多控制器时 19 条。
+
+## 三步接入
+
+### 1. 写控制器
+
+照 [Node](/guide/controllers/node) 或 [Go](/guide/controllers/go) 页抄一份。共同点只有两条：
+进程在 stdio 上起服务，第一行必须是 `hello`。
+
+### 2. 注册
+
+```python
+from axon import AxonController, RemoteController
+
+# 第一个参数是前端侧的名字，要与控制器自报的名字一致（默认取类名 "Echo"）
+AxonController.register(RemoteController("Echo", "node", ["echo.mjs"]))
+```
+
+Go 控制器换命令即可：
+
+```python
+AxonController.register(RemoteController("Echo", "go", ["-C", "/repo/sdk/go", "run", "./echo"]))
+```
+
+编译成二进制的控制器不用工具链，直接把路径当命令传：`RemoteController("Echo", "./echo", [])`。
+
+**一个进程挂多个控制器**时用 `RemoteControllers`，名字由 hello 里的映射逐个给出：
+
+```python
+from axon import AxonController, RemoteControllers
+
+AxonController.register(RemoteControllers("./multi", []))
+```
+
+两种注册都接受这些参数：
+
+| 参数 | 默认 | 用途 |
+| --- | --- | --- |
+| `cwd` | 宿主进程的工作目录 | 相对命令/脚本按它解析；建议显式给 |
+| `env` | 宿主环境变量 | 追加/覆盖子进程环境，例如 `PATH`、代理 |
+| `timeout` | `10` 秒 | 启动握手与单次请求的超时 |
+| `auto_restart` | `True` | 进程崩溃后，下一次调用是否自动重拉 |
+
+### 3. 调用
+
+前端与进程内控制器没有任何区别（开头那三行就是全部）。
+
+## 生命周期与状态
+
+- **单控制器**注册时不启动进程，第一次调用才拉起，之后复用；**多控制器**在注册阶段
+  就握手一次（要拿到名字才能登记），之后同样是常驻进程。
+- 控制器对象在子进程里常驻，**跨调用保留状态**（例如一个累加计数器）；进程重启后状态归零。
+- 同一进程里的多个控制器**共享生死**：进程退出，它们一起掉线。
+- 进程崩溃时在途请求失败，下一次调用自动重拉；`auto_restart=False` 则改为直接报错。
+- 单个请求超时只失败该请求，进程保留。
+
+## 语义对照
+
+| 前端写法 | 落到子进程 |
+| --- | --- |
+| `Axon.Echo.add(1, 2)` | `add(1, 2)` |
+| `Axon.Echo.add([1, 2])` / 需要 kwargs 时 | `add(args, kwargs)` 打包写法 |
+| `await Axon.Echo.total` | 读属性 `total` |
+| `Axon.Echo.total = 9` | 写属性 `total` |
+| 控制器抛异常 | `AxonRemoteError`，`message` 一行、`detail` 是远端 traceback |
+| 超过 `timeout` | `AxonTimeoutError`，进程保留 |
+| 子进程退出 | 在途请求失败，下一次调用重新拉起 |
+
+两点容易误解：
+
+- 读属性走的是异步通道，**不会**在 Qt 主线程上等一次子进程往返。
+- 同一控制器的多个请求可以**并发**执行（Node/Go 都是每读到一行就起一个处理），
+  控制器里的共享状态要自己同步；需要严格串行就在控制器里加锁或排队。
 
 ## 部署前提
 
@@ -31,77 +114,42 @@ C#/.NET 与 Rust 的 SDK 在规划中；协议本身与语言无关，先接上�
 | C# / Rust（规划中） | .NET 运行时 / 无（Rust 编成二进制） | 同 Go：优先自包含发布 |
 
 命令找不到时，第一次调用会直接抛 `FileNotFoundError`（信息里带命令名，例如 `'node'`），
-不会静默失败；`RemoteController` 的启动超时、第一行不是 `hello`、协议版本不匹配也都会报错并附双方版本。
+不会静默失败；启动超时、第一行不是 `hello`、协议不兼容也都会报错并附双方版本。
 
-## 三步接入
+### 随桌面客户端分发
 
-### 1. 写控制器
-
-在 [Node](/guide/controllers/node) 或 [Go](/guide/controllers/go) 页里照抄一份。共同点只有两条：
-进程在 stdio 上起服务，第一行必须是 `hello`。
-
-### 2. 注册
+控制器二进制要自己打进安装包，放在客户端能找到的位置（常见做法：与可执行文件同目录）。
+注册时按 `sys.executable` 所在目录拼绝对路径，不要用相对路径——客户端的工作目录不可靠：
 
 ```python
+import os, sys
 from axon import AxonController, RemoteController
 
-AxonController.register(
-    RemoteController("Echo", "node", ["echo.mjs"]),
-    id="Echo",
-)
+base = os.path.dirname(sys.executable)   # PyInstaller 打包后指向 exe 所在目录
+AxonController.register(RemoteController("Echo", os.path.join(base, "echo"), []))
 ```
-
-Go 控制器换 `kind` 与命令即可：
-
-```python
-AxonController.register(
-    RemoteController("Echo", "go", ["-C", "/repo/sdk/go", "run", "./echo"]),
-    id="Echo",
-)
-```
-
-编译成二进制的控制器不用工具链，直接把路径当命令传：`RemoteController("Echo", "./echo", [])`。
-
-注册本身不启动进程：第一次调用时才拉起，之后复用；进程意外退出后再调用会重新拉起。
-
-### 3. 调用
-
-前端与进程内控制器没有任何区别（上面的三行就是全部）。
-
-## 语义对照
-
-| 前端写法 | 落到子进程 |
-| --- | --- |
-| `Axon.Echo.add(1, 2)` | `add(1, 2)` |
-| `Axon.Echo.add([1, 2])` / 需要 kwargs 时 | `add(args, kwargs)` 打包写法 |
-| `await Axon.Echo.total` | 读属性 `total` |
-| `Axon.Echo.total = 9` | 写属性 `total` |
-| 控制器抛异常 | `AxonRemoteError`，`message` 一行、`detail` 是远端 traceback |
-| 超过 `timeout`（默认 10s） | `AxonTimeoutError`，进程保留 |
-| 子进程退出 | 在途请求失败，下一次调用重新拉起 |
-
-读属性走的是异步通道，**不会**在 Qt 主线程上等一次子进程往返。
 
 ## 协议要点
 
-线格式唯一来源是仓库里的 `spec/controller-v1.md`：stdio 上的一行一个 JSON，
-启动先发 `hello`（带协议版本、方法/属性自述），之后是 `call` / `get` / `set` 请求与
-`ok` / `error` 响应。
+线格式唯一来源是仓库里的 [`spec/controller.md`](https://github.com/AxonGUI/Axon/blob/main/spec/controller.md)：
+stdio 上的一行一个 JSON，启动先发 `hello`（带协议版本、方法/属性自述），之后是
+`call` / `get` / `set` 请求与 `ok` / `error` 响应。
 
-两条容易踩的：
+- **stdout 只走协议**，日志一律写 stderr —— 往 stdout 打一行日志会被当成坏帧；
+  子进程的 stderr 原样进宿主的 stderr，排错时直接看终端/日志。
+- 协议版本与包版本相互独立，宿主校验主版本；不匹配时启动即报错并带上双方版本。
 
-- **stdout 只走协议**，日志一律写 stderr —— 往 stdout 打一行日志会被当成坏帧。
-- 协议版本与包版本相互独立；宿主只接受主版本相同的控制器，不匹配时启动即报错并带上双方版本。
+## 当前限制
 
-## 限制（v1）
-
-- 只支持「Python 宿主 + 外部控制器」。让别的语言开窗口（替代 PySide6）不在这一版范围内。
+- 只支持「Python 宿主 + 外部控制器」。让别的语言开窗口（替代 PySide6）不在范围内。
 - 每次属性读写都是一次往返；高频小属性建议改成方法一次取回。
 - 事件（`AxonEvent`）目前只支持 Python 侧发布，外部控制器订阅能力在后续版本补。
 
 ## 排错
 
-- 启动超时：先手动跑一遍命令，确认第一行是 `hello` 而不是别的输出。
+- 启动超时：先手动跑一遍命令，确认第一行是 `hello` 而不是别的输出；`go run` 首次编译慢，
+  可以调大 `timeout` 或改用编译好的二进制。
+- 名字对不上：`hello` 里的名字就是前端 `Axon.<名字>`，Python 侧注册的第一个参数要与它一致。
 - 版本不匹配：错误信息里有双方版本，升 SDK 或宿主其一。
-- 想确认线格式：`npx axon-conformance node echo.mjs`（Go 用 `go -C sdk/go run ./echo`，并设 `AXON_CONFORMANCE_PROFILE=go`），
-  这套断言不依赖 Qt，任何语言的 SDK 跑绿即视为接上。
+- 想确认线格式：`npx axon-conformance node echo.mjs`（Go 用 `go -C sdk/go run ./echo`，并设
+  `AXON_CONFORMANCE_PROFILE=go`），这套断言不依赖 Qt，任何语言的 SDK 跑绿即视为接上。
