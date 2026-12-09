@@ -55,13 +55,19 @@ Current result: **72 / 72** assertions pass, together with **21 / 21** multi-win
 
 The same assertions run with the controller swapped to a Node or Go process:
 `AXON_REMOTE_ECHO=node` / `AXON_REMOTE_ECHO=go python core-py/tests/run_web_tests.py` — both 72 / 72,
-so the frontend code is unchanged. The Node and Go SDKs share the Qt-free conformance suite
-`core-js/sdk/node/conformance.mjs` (14 / 14 each; for Go run `go -C sdk/go run ./echo` with
+so the frontend code is unchanged. Since protocol v2 you can also host several controllers in one
+process: with `AXON_REMOTE_MULTI=node` (or `go`) the bed runs 74 / 74, adding
+`remote/multi_call` and `remote/multi_sibling`.
+The Node and Go SDKs share the Qt-free conformance suite `sdk/node/conformance.mjs` — 15 / 15 with
+one controller, 19 / 19 with several (for Go run `go -C sdk/go run ./echo` with
 `AXON_CONFORMANCE_PROFILE=go`).
-The Go entry point is `axon.Serve(&Echo{})`, the same name and meaning as Node's `serve()`;
-`axon.Run` is the old v0.1.0 name and stays only as a deprecated alias.
-A compiled Go binary passes the same suite with zero args (since 5.8.10):
-`go build -o /tmp/axon-echo ./echo`, then `AXON_CONFORMANCE_PROFILE=go node conformance.mjs /tmp/axon-echo` → `共 14 条, 失败 0 条`.
+Since 5.8.11 the controller SDK is its own npm package, `axon-controller` (`axon-gui` no longer
+exports `axon-gui/controller`). The entry point `serve(a, b)` means the same as Go's
+`axon.Serve(&A{}, &B{})`; `axon.Run` is the old v0.1.0 name and stays only as a deprecated alias.
+A compiled Go binary and a Node SEA single file (`sdk/node/build-sea.mjs`, ~121 MB) pass the same
+suite: `go build -o /tmp/axon-echo ./echo`, then
+`AXON_CONFORMANCE_PROFILE=go npx axon-conformance /tmp/axon-echo` → `共 15 条, 失败 0 条`;
+`npx axon-conformance ./dist/sea/echo` also 15 / 0.
 
 Note: since 5.8.4 the return value of a JS **method** called from Python is compressed too (the frontend compresses only when the backend advertises `supports_codec_ret`), so large return values no longer fall back to plain JSON; `codec/js2py_return_intact` guards that compression keeps them intact.
 

@@ -24,6 +24,16 @@ func main() { axon.Serve(&Echo{}) }
   `AxonType() string` to name the error type.
 
 `axon.Serve()` is the same name and meaning as Node's `serve()`: put the controller on stdio.
+`axon.Run` is the v0.1.0 name, kept as a deprecated alias.
+
+Several controllers in one process (protocol v2, needs `axon-gui >= 5.8.11`):
+
+```go
+func main() { axon.Serve(&Echo{}, &Math{}) }
+```
+
+Names come from the type (`Echo`, `Math`); `Options.Name` cannot rename a multi-controller
+process, and controllers in one process share their fate.
 `axon.Run` is the old v0.1.0 name and stays only as a deprecated alias.
 
 ## Register and call
@@ -65,14 +75,20 @@ await Axon.Echo.total;       // 9
 
 ```bash
 # during development (toolchain)
-AXON_CONFORMANCE_PROFILE=go node node_modules/axon-gui/sdk/node/conformance.mjs go -C sdk/go run ./echo
+AXON_CONFORMANCE_PROFILE=go npx axon-conformance go -C sdk/go run ./echo
 
 # compiled binary, zero args (supported since 5.8.10)
-AXON_CONFORMANCE_PROFILE=go node node_modules/axon-gui/sdk/node/conformance.mjs ./echo
+go build -o ./echo ./echo
+AXON_CONFORMANCE_PROFILE=go npx axon-conformance ./echo
+
+# several controllers
+AXON_CONFORMANCE_MULTI="go -C sdk/go run ./multi" \
+  AXON_CONFORMANCE_PROFILE=go npx axon-conformance go -C sdk/go run ./echo
 ```
 
+`npx axon-conformance` comes from the `axon-controller` package (`npm i -D axon-controller`).
 `AXON_CONFORMANCE_PROFILE=go` only relaxes the traceback assertion (Go panic stacks do not carry
-JS function names); the other 13 assertions are identical to Node.
+JS function names); the other 14 assertions are identical to Node.
 
 ## Troubleshooting
 
