@@ -202,6 +202,7 @@ const sidebarZh = [
       { text: "概览（stdio 协议）", link: "/guide/remote-controllers" },
       { text: "Node", link: "/guide/controllers/node" },
       { text: "Go", link: "/guide/controllers/go" },
+      { text: "C# / .NET", link: "/guide/controllers/csharp" },
     ],
   },
   {
@@ -260,6 +261,7 @@ const sidebarEn = [
       { text: "Overview (stdio protocol)", link: "/en/guide/remote-controllers" },
       { text: "Node", link: "/en/guide/controllers/node" },
       { text: "Go", link: "/en/guide/controllers/go" },
+      { text: "C# / .NET", link: "/en/guide/controllers/csharp" },
     ],
   },
   {

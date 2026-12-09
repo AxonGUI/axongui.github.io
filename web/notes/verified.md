@@ -55,13 +55,13 @@ core-py/.venv/bin/python core-py/tests/run_web_tests.py
 `AXON_REMOTE_ECHO=go python core-py/tests/run_web_tests.py`（两次都是 72 / 72，证明前端代码零改动）。
 一个进程可以挂多个控制器：`AXON_REMOTE_MULTI=node`（或 `go`）时验证台 74 / 74，多出
 `remote/multi_call`、`remote/multi_sibling` 两条。
-Node SDK 与 Go SDK 共用不依赖 Qt 的一致性套件 `sdk/node/conformance.mjs`：单控制器各 21 / 21、
-多控制器各 25 / 25（Go 用 `go -C sdk/go run ./echo` 并设 `AXON_CONFORMANCE_PROFILE=go`）。5.8.13 起套件单控制器 21 条、多控制器 25 条；比 5.8.11 多六条：未知属性、给方法名赋值、1 MiB 大负载往返、`kwargs`（Node 可用、Go 明确拒绝）——两个 SDK 各跑一遍 25 / 25。5.8.13 另加两条：协议级错误的 `type` 必须是 `AxonInvokeError`（两种语言一致）、`set` 响应显式 `value: null`。
+Node、Go、C# 三个 SDK 共用不依赖 Qt 的一致性套件 `sdk/node/conformance.mjs`：单控制器各 21 / 21、
+多控制器各 25 / 25（Go 用 `go -C sdk/go run ./echo` 并设 `AXON_CONFORMANCE_PROFILE=go`）。5.8.13 起套件单控制器 21 条、多控制器 25 条；比 5.8.11 多六条：未知属性、给方法名赋值、1 MiB 大负载往返、`kwargs`（Node 与 C# 可用、Go 明确拒绝）——三个 SDK 各跑一遍 25 / 25（C# 用 `sdk/dotnet/echo/bin/Release/net8.0/echo` 并设 `AXON_CONFORMANCE_PROFILE=csharp`）。5.8.13 另加两条：协议级错误的 `type` 必须是 `AxonInvokeError`（三种语言一致）、`set` 响应显式 `value: null`。
 控制器 SDK 是独立 npm 包 `axon-controller`（`axon-gui` 不导出它）；
 入口 `serve(a, b)` 与 Go 的 `axon.Serve(&A{}, &B{})` 同名同义，`axon.Run` 是旧入口名，保留为别名。
 编译后的 Go 二进制、以及 Node 用 SEA 打的单文件（`sdk/node/build-sea.mjs`，约 121 MB）跑同一套断言：
 `go build -o /tmp/axon-echo ./echo` 后 `AXON_CONFORMANCE_PROFILE=go npx axon-conformance /tmp/axon-echo`
-→ `共 19 条, 失败 0 条`；`npx axon-conformance ./dist/sea/echo` 同样 19 / 0。
+→ `共 21 条, 失败 0 条`；`npx axon-conformance ./dist/sea/echo` 同样 21 / 0。
 
 注意：Python 调 JS **方法**的返回值从 5.8.4 起也走压缩（前端按后端报来的 `supports_codec_ret` 决定是否压），大返回值不再降级成明文过桥；`codec/js2py_return_intact` 守着「压了也要完整」。
 
