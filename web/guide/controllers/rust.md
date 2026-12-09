@@ -36,9 +36,11 @@ cargo build --release -p axon-echo
 ### 3. Python 侧接入
 
 ```python
-from axon.AxonGUI import AxonGUI
+from axon import AxonController, RemoteController
 
-AxonGUI.remoteControllers("rust", ["sdk/rust/target/release/axon-echo"])
+AxonController.register(
+    RemoteController("Echo", "sdk/rust/target/release/axon-echo", [])
+)
 ```
 
 ## 一个进程挂多个控制器

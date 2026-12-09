@@ -1,7 +1,7 @@
 # Controllers in other languages (out of process)
 
 Controllers do not have to live in the Python process. Write an ordinary child process in
-Node or Go (C# and Rust are planned), register it, and the frontend call site does not change
+Node, Go, C# or Rust, register it, and the frontend call site does not change
 at all:
 
 ```js
@@ -29,7 +29,7 @@ debugging cost. Without one of the reasons above, keep the controller in Python.
 | Node | `serve(controller)` / `serve(a, b)` | [Node controller](/en/guide/controllers/node) |
 | Go | `axon.Serve(&Controller{})` / `Serve(&A{}, &B{})` | [Go controller](/en/guide/controllers/go) |
 
-C#/.NET and Rust SDKs are planned. The protocol is language-agnostic: prove a new binding with
+Node, Go, C#/.NET and Rust SDKs all ship. The protocol is language-agnostic: prove a new binding with
 the same conformance suite (`npx axon-conformance`, from `axon-controller`) — 15 checks for a
 single controller, 19 when several controllers share one process.
 
@@ -110,6 +110,19 @@ Two things people get wrong:
 - Calls to one controller may run **concurrently** (Node and Go both start a handler per line),
   so shared state inside the controller needs its own locking or queueing.
 
+## SDKs by language
+
+| Language | Several controllers in one process | `kwargs` | Conformance suite |
+| --- | --- | --- | --- |
+| [Node](/guide/controllers/node) | ✓ (`serve([a, b])`) | ✓ | 21 / 21 · 25 / 25 |
+| [Go](/guide/controllers/go) | ✓ (`Serve(&A{}, &B{})`) | ✗ rejected explicitly (`kwargs_unsupported`) | same |
+| [C#](/guide/controllers/csharp) | ✓ (`Serve(a, b)`) | ✓ | same |
+| [Rust](/guide/controllers/rust) | ✓ (`serve(vec![…])`) | ✓ | same |
+
+The suite (`sdk/node/conformance.mjs`) checks protocol shape: hello, methods/properties, error type,
+`set` returning `null`, a 1 MiB payload, multi-controller routing and unknown controllers. A new binding
+should be fully green there before it ships.
+
 ## Deployment prerequisites
 
 Controllers are **child processes**, and the command runs on the machine that hosts the Python
@@ -120,7 +133,8 @@ app. So at least one of these has to be present there:
 | Python (in process) | nothing (the host is Python) | — |
 | Node | a `node` runtime, or an SEA single-file binary | require Node LTS; or build an SEA per the [Node page](/en/guide/controllers/node) and ship zero runtime deps |
 | Go | the `go` toolchain (with `go run`) or a compiled binary | for production, `go build` a binary: zero runtime deps, faster startup |
-| C# / Rust (planned) | the .NET runtime / nothing (Rust compiles to a binary) | same as Go: prefer self-contained publishing |
+| C# | the .NET runtime (or self-contained publish) | `dotnet publish` produces a folder; nothing to install on the user side |
+| Rust | nothing (compiles to a binary) | ship the binary |
 
 If the command is missing, the first call raises a plain `FileNotFoundError` naming the command
 (e.g. `'node'`) — it does not fail silently. Startup timeout, a first line that is not `hello`,

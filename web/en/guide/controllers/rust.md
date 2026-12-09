@@ -36,9 +36,11 @@ cargo build --release -p axon-echo
 ### 3. Wire it up from Python
 
 ```python
-from axon.AxonGUI import AxonGUI
+from axon import AxonController, RemoteController
 
-AxonGUI.remoteControllers("rust", ["sdk/rust/target/release/axon-echo"])
+AxonController.register(
+    RemoteController("Echo", "sdk/rust/target/release/axon-echo", [])
+)
 ```
 
 ## Several controllers in one process
