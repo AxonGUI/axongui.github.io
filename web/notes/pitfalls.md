@@ -1,3 +1,18 @@
+## 外部控制器往 stdout 打日志：协议帧被污染（5.8.8 起）
+
+**症状**：注册了 Node/Go 控制器后第一次调用就报「第一行不是 hello」或「协议版本是 …」，
+但手动跑同一个命令看起来正常。
+
+**根因**：协议 v1 用 stdio 传 JSONL，**stdout 只走协议**。控制器的日志框架（`console.log`、
+Go 的 `fmt.Println`、C# 的 `Console.WriteLine`）默认也写 stdout，于是 hello 之前先出现一行日志，
+宿主把日志当成帧解析。
+
+**修法**：控制器启动时把日志重定向到 stderr（Node：`console.log = console.error` 或直接用
+`process.stderr.write`；Go：`log.SetOutput(os.Stderr)`；C#：`Console.SetOut(Console.Error)`）。
+宿主会把子进程的 stderr 原样转发到自己的 stderr。
+
+**自查**：`node echo.mjs </dev/null | head -1` 应当恰好是 `{"op":"hello",...}`。
+
 ## `catch` 到的 `e.message` 只剩一行，traceback 在 `e.detail`（5.8.6 起）
 
 **症状**：把 `e.message` 直接写进日志/弹窗的代码，升级到 5.8.6 后只看到 `ValueError: ...` 一行，找不到出错位置；或者代码里断言 `e.message` 含 `File "..."` 就不再成立。

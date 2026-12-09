@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine runtime dependency
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-Current result: **65 / 65** assertions pass, together with **21 / 21** multi-window and **20 / 20** crash-recovery / channel-loss checks (`axon-gui` 5.8.7). Three of the multi-window checks are new in 5.8.6 and guard that a failed load is visible. The fourteen added since the 49-check run are the codec-parity checks, the two bugs they caught, two drift guards, one matrix that guards the protocol shape, and the two protocol-version checks added in 5.8.7 (see "Codec parity and protocol shape" below). macOS (arm64 and x86_64 runners) runs all of them too — see the macOS section at the bottom. (The tables below are the original 37-check snapshot kept for history.)
+Current result: **72 / 72** assertions pass, together with **21 / 21** multi-window and **20 / 20** crash-recovery / channel-loss checks (`axon-gui` 5.8.8). Three of the multi-window checks are new in 5.8.6 and guard that a failed load is visible. The fourteen added since the 49-check run are the codec-parity checks, the two bugs they caught, two drift guards, one matrix that guards the protocol shape, and the two protocol-version checks added in 5.8.7 (see "Codec parity and protocol shape" below). macOS (arm64 and x86_64 runners) runs all of them too — see the macOS section at the bottom. (The tables below are the original 37-check snapshot kept for history.)
 
 ## JavaScript → Python
 
