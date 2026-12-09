@@ -24,6 +24,9 @@ func main() { axon.Serve(&Echo{}) }
 `axon.Serve()` 与 Node 的 `serve()` 同名同义：把控制器挂到 stdio 上。
 `axon.Run` 是 v0.1.0 的旧名字，保留为 Deprecated 别名。
 
+生产部署别用 `go run`：`go build -o echo ./echo` 出一个二进制，注册时直接指它
+（`RemoteController("Echo", "./echo", [])`），用户端就不需要 Go 工具链，启动也快。
+
 ## 注册与调用
 
 ```python
