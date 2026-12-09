@@ -13,11 +13,11 @@ await Axon.Echo.total;            // 读属性
 
 | 语言 | 入口 | 写法 |
 | --- | --- | --- |
-| Node | `serve(controller, { name })` | [Node 控制器](/guide/controllers/node) |
-| Go | `axon.Serve(&Controller{})` | [Go 控制器](/guide/controllers/go) |
+| Node | `serve(controller)` / `serve(a, b)` | [Node 控制器](/guide/controllers/node) |
+| Go | `axon.Serve(&Controller{})` / `Serve(&A{}, &B{})` | [Go 控制器](/guide/controllers/go) |
 
 C#/.NET 与 Rust 的 SDK 在规划中；协议本身与语言无关，先接上的语言跑同一套一致性断言
-（`core-js/sdk/node/conformance.mjs`）验收，13 条与 Node 完全相同。
+（`npx axon-conformance`，来自 `axon-controller` 包）验收，15 条与 Node 完全相同。
 
 ## 部署前提
 
@@ -26,7 +26,7 @@ C#/.NET 与 Rust 的 SDK 在规划中；协议本身与语言无关，先接上�
 | 语言 | 用户机器需要 | 建议 |
 | --- | --- | --- |
 | Python（进程内） | 无（宿主自带） | — |
-| Node | `node` 运行时 | 要求 Node LTS；打包分发时要么写进安装说明，要么把 node 一起带上 |
+| Node | `node` 运行时，或 SEA 单文件 | 要求 Node LTS；或按 [Node 页](/guide/controllers/node) 打 SEA，用户端零依赖 |
 | Go | `go` 工具链（`go run`）或一个编译好的二进制 | 生产用 `go build` 出二进制，用户端零依赖，启动也更快 |
 | C# / Rust（规划中） | .NET 运行时 / 无（Rust 编成二进制） | 同 Go：优先自包含发布 |
 
@@ -59,6 +59,8 @@ AxonController.register(
     id="Echo",
 )
 ```
+
+编译成二进制的控制器不用工具链，直接把路径当命令传：`RemoteController("Echo", "./echo", [])`。
 
 注册本身不启动进程：第一次调用时才拉起，之后复用；进程意外退出后再调用会重新拉起。
 
@@ -101,5 +103,5 @@ AxonController.register(
 
 - 启动超时：先手动跑一遍命令，确认第一行是 `hello` 而不是别的输出。
 - 版本不匹配：错误信息里有双方版本，升 SDK 或宿主其一。
-- 想确认线格式：`node node_modules/axon-gui/sdk/node/conformance.mjs node echo.mjs`（Go 用 `go -C sdk/go run ./echo`，并设 `AXON_CONFORMANCE_PROFILE=go`），
+- 想确认线格式：`npx axon-conformance node echo.mjs`（Go 用 `go -C sdk/go run ./echo`，并设 `AXON_CONFORMANCE_PROFILE=go`），
   这套断言不依赖 Qt，任何语言的 SDK 跑绿即视为接上。

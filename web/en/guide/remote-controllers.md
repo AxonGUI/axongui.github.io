@@ -13,11 +13,11 @@ await Axon.Echo.total;            // read a property
 
 | Language | Entry point | Guide |
 | --- | --- | --- |
-| Node | `serve(controller, { name })` | [Node controller](/en/guide/controllers/node) |
-| Go | `axon.Serve(&Controller{})` | [Go controller](/en/guide/controllers/go) |
+| Node | `serve(controller)` / `serve(a, b)` | [Node controller](/en/guide/controllers/node) |
+| Go | `axon.Serve(&Controller{})` / `Serve(&A{}, &B{})` | [Go controller](/en/guide/controllers/go) |
 
 C#/.NET and Rust SDKs are planned. The protocol is language-agnostic: whatever language you
-wire up first, prove it with the same conformance suite (`core-js/sdk/node/conformance.mjs`).
+wire up first, prove it with the same conformance suite (`npx axon-conformance`, from `axon-controller`).
 
 ## Deployment prerequisites
 
@@ -61,6 +61,9 @@ AxonController.register(
     id="Echo",
 )
 ```
+
+A compiled controller needs no toolchain — pass the binary path as the command:
+`RemoteController("Echo", "./echo", [])`.
 
 Registration does not start the process: it is spawned on the first call and reused afterwards.
 If it exits unexpectedly, the next call starts it again.
@@ -107,6 +110,6 @@ Two easy mistakes:
 
 - Startup timeout: run the command by hand and make sure the first line is `hello`.
 - Version mismatch: the error carries both versions; upgrade either the SDK or the host.
-- To check the wire format: `node node_modules/axon-gui/sdk/node/conformance.mjs node echo.mjs`
+- To check the wire format: `npx axon-conformance node echo.mjs`
   (for Go add `AXON_CONFORMANCE_PROFILE=go` and use `go -C sdk/go run ./echo`). The suite does
   not need Qt; an SDK in any language that passes it counts as wired up.
