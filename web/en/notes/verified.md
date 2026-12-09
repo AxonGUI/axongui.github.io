@@ -58,6 +58,8 @@ The same assertions run with the controller swapped to a Node or Go process:
 so the frontend code is unchanged. The Node and Go SDKs share the Qt-free conformance suite
 `core-js/sdk/node/conformance.mjs` (14 / 14 each; for Go run `go -C sdk/go run ./echo` with
 `AXON_CONFORMANCE_PROFILE=go`).
+The Go entry point is `axon.Serve(&Echo{})`, the same name and meaning as Node's `serve()`;
+`axon.Run` is the old v0.1.0 name and stays only as a deprecated alias.
 
 Note: since 5.8.4 the return value of a JS **method** called from Python is compressed too (the frontend compresses only when the backend advertises `supports_codec_ret`), so large return values no longer fall back to plain JSON; `codec/js2py_return_intact` guards that compression keeps them intact.
 
