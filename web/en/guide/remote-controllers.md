@@ -114,7 +114,7 @@ Two things people get wrong:
 
 | Language | Several controllers in one process | `kwargs` | Conformance suite |
 | --- | --- | --- | --- |
-| [Node](/guide/controllers/node) | ✓ (`serve([a, b])`) | ✓ | 21 / 21 · 25 / 25 |
+| [Node](/guide/controllers/node) | ✓ (`serve([a, b])`) | ✓ | 22 / 22 · 27 / 27 |
 | [Go](/guide/controllers/go) | ✓ (`Serve(&A{}, &B{})`) | ✗ rejected explicitly (`kwargs_unsupported`) | same |
 | [C#](/guide/controllers/csharp) | ✓ (`Serve(a, b)`) | ✓ | same |
 | [Rust](/guide/controllers/rust) | ✓ (`serve(vec![…])`) | ✓ | same |

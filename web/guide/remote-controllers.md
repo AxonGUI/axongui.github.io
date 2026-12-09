@@ -106,7 +106,7 @@ AxonController.register(RemoteControllers("./multi", []))
 
 | 语言 | 单进程多控制器 | `kwargs` | 一致性套件 |
 | --- | --- | --- | --- |
-| [Node](/guide/controllers/node) | ✓（`serve([a, b])`） | ✓ | 21 / 21 · 25 / 25 |
+| [Node](/guide/controllers/node) | ✓（`serve([a, b])`） | ✓ | 22 / 22 · 27 / 27 |
 | [Go](/guide/controllers/go) | ✓（`Serve(&A{}, &B{})`） | ✗ 显式拒绝（`kwargs_unsupported`） | 同上 |
 | [C#](/guide/controllers/csharp) | ✓（`Serve(a, b)`） | ✓ | 同上 |
 | [Rust](/guide/controllers/rust) | ✓（`serve(vec![…])`） | ✓ | 同上 |
