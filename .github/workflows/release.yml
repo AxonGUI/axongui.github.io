@@ -32,7 +32,10 @@ jobs:
           fi
           prev=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
           if [ -z "$prev" ]; then echo "client=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          if git diff --name-only "$prev"..HEAD | grep -qE '^(scripts/|pyproject\.toml|assets/|web/package(-lock)?\.json|web/\.vitepress/(config\.mts|theme/))'; then
+          if git diff --name-only "$prev"..HEAD | grep -qE '^(scripts/|assets/|web/package(-lock)?\.json|web/\.vitepress/(config\.mts|theme/))'; then
+            echo "client=true" >> "$GITHUB_OUTPUT"
+          elif git diff "$prev"..HEAD -- pyproject.toml | grep -qE '^[-+]dependencies'; then
+            # 只有依赖行变了才重建客户端；版本号 bump 不算（否则每次 docs 发版都要三平台重打一遍）
             echo "client=true" >> "$GITHUB_OUTPUT"
           else
             echo "client=false" >> "$GITHUB_OUTPUT"
