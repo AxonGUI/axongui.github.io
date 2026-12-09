@@ -2,6 +2,14 @@
 
 控制器跑在进程外。Rust SDK 用 `#[axon::controller]` 给 `impl` 块生成分发，不需要手写反射；代码在仓库的 `sdk/rust/`。
 
+SDK 还没发到 crates.io，用 git 依赖引入：
+
+```toml
+[dependencies]
+axon-controller = { git = "https://github.com/AxonGUI/Axon", branch = "main" }
+serde_json = "1"
+```
+
 ## 三步接入
 
 ### 1. 定义控制器

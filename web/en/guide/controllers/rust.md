@@ -2,6 +2,14 @@
 
 Controllers run out of process. The Rust SDK generates dispatch from an `impl` block with `#[axon::controller]` — no hand-written reflection. Code: `sdk/rust/`.
 
+The SDK is not on crates.io yet; pull it as a git dependency:
+
+```toml
+[dependencies]
+axon-controller = { git = "https://github.com/AxonGUI/Axon", branch = "main" }
+serde_json = "1"
+```
+
 ## Three steps
 
 ### 1. Define the controller
