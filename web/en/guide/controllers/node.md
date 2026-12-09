@@ -31,7 +31,7 @@ serve(new Echo());
 - The controller instance is resident: state survives between calls (`_total` keeps counting)
   and resets only when the process restarts.
 - Reading a missing property or assigning to a method name fails explicitly
-  (`property_not_found` / `property_is_method`); getters are classified without being invoked.
+  (the error `type` is always `AxonInvokeError`, e.g. `property_not_found: name`); getters are classified without being invoked.
 - A return value that cannot be JSON-encoded (BigInt, circular) becomes an `AxonEncodeError`
   instead of crashing the process.
 - Every incoming line starts its own handler, so calls may run concurrently; guard shared state
