@@ -11,7 +11,9 @@ await Axon.Echo.total;            // 读属性
 
 ## 三步接入
 
-### 1. 写控制器（Node 示例）
+### 1. 写控制器
+
+#### Node
 
 ```js
 // echo.mjs
@@ -26,8 +28,27 @@ class Echo {
 serve(new Echo(), { name: "Echo" });
 ```
 
+#### Go
+
+```go
+package main
+
+import axon "github.com/AxonGUI/Axon/sdk/go"
+
+type Echo struct{ Total float64 `axon:"total"` }
+
+func (e *Echo) Add(a, b float64) float64 { return a + b }
+func (e *Echo) Get_total() float64       { return e.Total }
+
+func main() { axon.Run(&Echo{}) }
+```
+
+导出的方法/字段自动登记，名字首字母转小写（`Add` → `add`，`Total` → `total`）；
+字段可用 `axon:"名字"` 改登记名；返回 `error` 的方法在前端变成异常。
+
 `serve()` 把实例上的方法自动登记为可调用属性、其余字段登记为可读写属性；
 `async` 方法、`this` 绑定、抛出的异常都会按协议回给前端。
+
 
 ### 2. 注册
 
@@ -81,5 +102,5 @@ AxonController.register(
 
 - 启动超时：先手动跑一遍命令，确认第一行是 `hello` 而不是别的输出。
 - 版本不匹配：错误信息里有双方版本，升 SDK 或宿主其一。
-- 想确认线格式：`node node_modules/axon-gui/sdk/node/conformance.mjs node echo.mjs`，
+- 想确认线格式：`node node_modules/axon-gui/sdk/node/conformance.mjs node echo.mjs`（Go 用 `go -C sdk/go run ./echo`，并设 `AXON_CONFORMANCE_PROFILE=go`），
   这套断言不依赖 Qt，任何语言的 SDK 跑绿即视为接上。

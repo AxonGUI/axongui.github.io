@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine runtime dependency
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-Current result: **72 / 72** assertions pass, together with **21 / 21** multi-window and **20 / 20** crash-recovery / channel-loss checks (`axon-gui` 5.8.8). Three of the multi-window checks are new in 5.8.6 and guard that a failed load is visible. The fourteen added since the 49-check run are the codec-parity checks, the two bugs they caught, two drift guards, one matrix that guards the protocol shape, and the two protocol-version checks added in 5.8.7 (see "Codec parity and protocol shape" below). macOS (arm64 and x86_64 runners) runs all of them too — see the macOS section at the bottom. (The tables below are the original 37-check snapshot kept for history.)
+Current result: **72 / 72** assertions pass, together with **21 / 21** multi-window and **20 / 20** crash-recovery / channel-loss checks (`axon-gui` 5.8.9). Three of the multi-window checks are new in 5.8.6 and guard that a failed load is visible. The fourteen added since the 49-check run are the codec-parity checks, the two bugs they caught, two drift guards, one matrix that guards the protocol shape, and the two protocol-version checks added in 5.8.7 (see "Codec parity and protocol shape" below). macOS (arm64 and x86_64 runners) runs all of them too — see the macOS section at the bottom. (The tables below are the original 37-check snapshot kept for history.)
 
 ## JavaScript → Python
 
@@ -40,6 +40,24 @@ Current result: **72 / 72** assertions pass, together with **21 / 21** multi-win
 | `py2js/kwargs` | ✅ | Python kwargs arrive as the trailing object argument |
 | `js2py/unknown_method` | ✅ | an unknown method rejects as `AxonRemoteError`/`REMOTE`; `message` is a single line `RuntimeError: Property ... not found` and the full traceback is in `detail` |
 | `js2py/unknown_property` | ✅ | same for an unknown property (the `type=get` reject path) |
+
+## Out-of-process controllers (5.8.8)
+
+| Assertion | Result | Note |
+| --- | --- | --- |
+| `remote/call` | ✅ | `await Axon.Echo.add(2, 3)` returns `5` with the controller in another process |
+| `remote/async` | ✅ | an `async` return value from a Node controller resolves |
+| `remote/slow` | ✅ | a 50 ms async operation does not block the Qt main thread |
+| `remote/getVar` | ✅ | `await Axon.Echo.total` reads a remote property |
+| `remote/setVar` | ✅ | `Axon.Echo.total = 9` writes a remote property |
+| `remote/setVar_visible` | ✅ | confirmed by the **remote method** `get_total()` (a local shadow property cannot fake this) |
+| `remote/error` | ✅ | remote exception → `AxonRemoteError`/`REMOTE`, message contains `remote-boom` |
+
+The same assertions run with the controller swapped to a Node or Go process:
+`AXON_REMOTE_ECHO=node` / `AXON_REMOTE_ECHO=go python core-py/tests/run_web_tests.py` — both 72 / 72,
+so the frontend code is unchanged. The Node and Go SDKs share the Qt-free conformance suite
+`core-js/sdk/node/conformance.mjs` (14 / 14 each; for Go run `go -C sdk/go run ./echo` with
+`AXON_CONFORMANCE_PROFILE=go`).
 
 Note: since 5.8.4 the return value of a JS **method** called from Python is compressed too (the frontend compresses only when the backend advertises `supports_codec_ret`), so large return values no longer fall back to plain JSON; `codec/js2py_return_intact` guards that compression keeps them intact.
 

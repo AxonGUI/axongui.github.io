@@ -11,7 +11,9 @@ await Axon.Echo.total;            // read a property
 
 ## Three steps
 
-### 1. Write the controller (Node example)
+### 1. Write the controller
+
+#### Node
 
 ```js
 // echo.mjs
@@ -26,9 +28,29 @@ class Echo {
 serve(new Echo(), { name: "Echo" });
 ```
 
+#### Go
+
+```go
+package main
+
+import axon "github.com/AxonGUI/Axon/sdk/go"
+
+type Echo struct{ Total float64 `axon:"total"` }
+
+func (e *Echo) Add(a, b float64) float64 { return a + b }
+func (e *Echo) Get_total() float64       { return e.Total }
+
+func main() { axon.Run(&Echo{}) }
+```
+
+Exported methods and fields are registered automatically with the first letter
+lowercased (`Add` → `add`, `Total` → `total`); tag a field with `axon:"name"` to
+rename it; a method returning `error` surfaces as an exception in the frontend.
+
 `serve()` registers the instance's methods as callable properties and the remaining fields as
 read/write properties. `async` methods, `this` binding and thrown exceptions are all carried
 back to the frontend by the protocol.
+
 
 ### 2. Register it
 
