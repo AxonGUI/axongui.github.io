@@ -221,6 +221,19 @@ problem.
   default) so the exe and dependencies stay in place and start instantly; `--onefile` remains an explicit
   option.
 
+## A freshly published version that pip's index does not serve yet
+
+**Symptom**: `https://pypi.org/pypi/axon-gui/<v>/json` already returns 200, but another repo's
+CI fails on `pip install "axon-gui>=<v>"` with
+`Could not find a version that satisfies the requirement axon-gui>=5.8.9`.
+
+**Cause**: the per-version `/pypi/<pkg>/<v>/json` exposes the file, but the project-level index
+(`releases` in `/pypi/<pkg>/json`, which `>=` resolves against) catches up 1–3 minutes later.
+
+**Fix**: wait until the new version shows up in the project-level `releases`, then rerun the
+failed job. Use the version URL to tell whether a release exists; use project-level `releases`
+to tell whether pip can install it.
+
 ## `await Axon.controller` throws `Property then of Controller … not found`
 
 **Symptom**: `const calc = await Axon.Calc;` throws `Property then of Controller Calc of Web … not found`, or the

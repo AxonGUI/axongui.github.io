@@ -397,6 +397,18 @@ twoslashOptions: { extraFiles: { "axon.generated.d.ts": axonGeneratedDts } }
 
 **修法**：加 `--refresh`（或 `--no-cache`）重试。验证"刚发的包能不能装"要用干净环境 + `--refresh`，否则会把缓存问题误判成发布失败。
 
+## 刚发布的版本，pip 索引还没跟上（CI 里 `>=` 断言报 No matching distribution）
+
+**症状**：`https://pypi.org/pypi/axon-gui/<v>/json` 已经 200，另一个仓的 CI 里
+`pip install "axon-gui>=<v>"` 却报
+`Could not find a version that satisfies the requirement axon-gui>=5.8.9`。
+
+**根因**：`/pypi/<pkg>/<v>/json` 能读到该文件，不等于项目级索引（`/pypi/<pkg>/json` 的
+`releases`）已经包含它；`>=` 解析走的是后者，通常晚 1–3 分钟。
+
+**修法**：等 `/pypi/<pkg>/json` 的 `releases` 里出现该版本再 rerun 失败 job；
+判断"是否真的上架"用版本级 URL，判断"pip 能不能装到"用项目级 `releases`。
+
 ## Angular 不能一次跨两个大版本升级
 
 **症状**：`npx @angular/cli@22 update @angular/core@22 …` 报
