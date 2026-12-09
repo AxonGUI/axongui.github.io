@@ -1,6 +1,6 @@
 # 多语言控制器（进程外）
 
-控制器不必写在 Python 进程里。用 Node、Go（以及规划中的 C#、Rust）写一个普通子进程，
+控制器不必写在 Python 进程里。用 Node、Go、C# 或 Rust 写一个普通子进程，
 注册之后前端调用方式**一个字都不用改**：
 
 ```js
@@ -27,7 +27,7 @@ await Axon.Echo.total;            // 读属性
 | Node | `serve(controller)` / `serve(a, b)` | [Node 控制器](/guide/controllers/node) |
 | Go | `axon.Serve(&Controller{})` / `Serve(&A{}, &B{})` | [Go 控制器](/guide/controllers/go) |
 
-C#/.NET 与 Rust 的 SDK 在规划中。协议本身与语言无关，新接一种语言先跑一致性套件
+Node、Go、C#/.NET 与 Rust 的 SDK 都已提供。协议本身与语言无关，新接一种语言先跑一致性套件
 （`npx axon-conformance`，来自 `axon-controller` 包）：单控制器 15 条，带多控制器时 19 条。
 
 ## 三步接入
@@ -99,8 +99,20 @@ AxonController.register(RemoteControllers("./multi", []))
 两点容易误解：
 
 - 读属性走的是异步通道，**不会**在 Qt 主线程上等一次子进程往返。
-- 同一控制器的多个请求可以**并发**执行（Node/Go 都是每读到一行就起一个处理），
+- 同一控制器的多个请求可以**并发**执行（四种 SDK 都是每读到一行就起一个处理），
   控制器里的共享状态要自己同步；需要严格串行就在控制器里加锁或排队。
+
+## 各语言 SDK
+
+| 语言 | 单进程多控制器 | `kwargs` | 一致性套件 |
+| --- | --- | --- | --- |
+| [Node](/guide/controllers/node) | ✓（`serve([a, b])`） | ✓ | 22 / 22 · 27 / 27 |
+| [Go](/guide/controllers/go) | ✓（`Serve(&A{}, &B{})`） | ✗ 显式拒绝（`kwargs_unsupported`） | 同上 |
+| [C#](/guide/controllers/csharp) | ✓（`Serve(a, b)`） | ✓ | 同上 |
+| [Rust](/guide/controllers/rust) | ✓（`serve(vec![…])`） | ✓ | 同上 |
+
+一致性套件（`sdk/node/conformance.mjs`）检查的是协议形状：hello、方法/属性、错误类型、`set` 返回
+`null`、1 MiB 大负载、多控制器路由与未知控制器。新接一种语言先让它在这套套件上全绿，再接进产品。
 
 ## 部署前提
 
@@ -111,7 +123,8 @@ AxonController.register(RemoteControllers("./multi", []))
 | Python（进程内） | 无（宿主自带） | — |
 | Node | `node` 运行时，或 SEA 单文件 | 要求 Node LTS；或按 [Node 页](/guide/controllers/node) 打 SEA，用户端零依赖 |
 | Go | `go` 工具链（`go run`）或一个编译好的二进制 | 生产用 `go build` 出二进制，用户端零依赖，启动也更快 |
-| C# / Rust（规划中） | .NET 运行时 / 无（Rust 编成二进制） | 同 Go：优先自包含发布 |
+| C# | .NET 运行时（或自包含发布） | `dotnet publish` 出单目录，用户端零依赖 |
+| Rust | 无（编译成二进制） | 直接分发二进制 |
 
 命令找不到时，第一次调用会直接抛 `FileNotFoundError`（信息里带命令名，例如 `'node'`），
 不会静默失败；启动超时、第一行不是 `hello`、协议不兼容也都会报错并附双方版本。

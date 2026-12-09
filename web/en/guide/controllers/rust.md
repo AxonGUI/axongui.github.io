@@ -2,6 +2,14 @@
 
 Controllers run out of process. The Rust SDK generates dispatch from an `impl` block with `#[axon::controller]` — no hand-written reflection. Code: `sdk/rust/`.
 
+The SDK is not on crates.io yet; pull it as a git dependency:
+
+```toml
+[dependencies]
+axon-controller = { git = "https://github.com/AxonGUI/Axon", branch = "main" }
+serde_json = "1"
+```
+
 ## Three steps
 
 ### 1. Define the controller
@@ -36,9 +44,11 @@ cargo build --release -p axon-echo
 ### 3. Wire it up from Python
 
 ```python
-from axon.AxonGUI import AxonGUI
+from axon import AxonController, RemoteController
 
-AxonGUI.remoteControllers("rust", ["sdk/rust/target/release/axon-echo"])
+AxonController.register(
+    RemoteController("Echo", "sdk/rust/target/release/axon-echo", [])
+)
 ```
 
 ## Several controllers in one process

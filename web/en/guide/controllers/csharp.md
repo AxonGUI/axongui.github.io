@@ -39,9 +39,11 @@ dotnet build -c Release
 ### 3. Wire it up from Python
 
 ```python
-from axon.AxonGUI import AxonGUI
+from axon import AxonController, RemoteController
 
-AxonGUI.remoteControllers("dotnet", ["sdk/dotnet/echo/bin/Release/net8.0/echo"])
+AxonController.register(
+    RemoteController("Echo", "dotnet", ["sdk/dotnet/echo/bin/Release/net8.0/echo"])
+)
 ```
 
 JS code does not change:
