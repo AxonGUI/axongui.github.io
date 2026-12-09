@@ -53,12 +53,12 @@ core-py/.venv/bin/python core-py/tests/run_web_tests.py
 
 同一组断言把控制器换成 Node 或 Go 进程各跑一遍：`AXON_REMOTE_ECHO=node` /
 `AXON_REMOTE_ECHO=go python core-py/tests/run_web_tests.py`（两次都是 72 / 72，证明前端代码零改动）。
-协议 v2 起一个进程可挂多个控制器：`AXON_REMOTE_MULTI=node`（或 `go`）时验证台 74 / 74，多出
+一个进程可以挂多个控制器：`AXON_REMOTE_MULTI=node`（或 `go`）时验证台 74 / 74，多出
 `remote/multi_call`、`remote/multi_sibling` 两条。
 Node SDK 与 Go SDK 共用不依赖 Qt 的一致性套件 `sdk/node/conformance.mjs`：单控制器各 15 / 15、
 多控制器各 19 / 19（Go 用 `go -C sdk/go run ./echo` 并设 `AXON_CONFORMANCE_PROFILE=go`）。
-控制器 SDK 从 5.8.11 起拆成独立 npm 包 `axon-controller`（`axon-gui` 不再导出 `axon-gui/controller`）；
-入口 `serve(a, b)` 与 Go 的 `axon.Serve(&A{}, &B{})` 同名同义，`axon.Run` 是 v0.1.0 的旧名，保留为 Deprecated 别名。
+控制器 SDK 是独立 npm 包 `axon-controller`（`axon-gui` 不导出它）；
+入口 `serve(a, b)` 与 Go 的 `axon.Serve(&A{}, &B{})` 同名同义，`axon.Run` 是旧入口名，保留为别名。
 编译后的 Go 二进制、以及 Node 用 SEA 打的单文件（`sdk/node/build-sea.mjs`，约 121 MB）跑同一套断言：
 `go build -o /tmp/axon-echo ./echo` 后 `AXON_CONFORMANCE_PROFILE=go npx axon-conformance /tmp/axon-echo`
 → `共 15 条, 失败 0 条`；`npx axon-conformance ./dist/sea/echo` 同样 15 / 0。

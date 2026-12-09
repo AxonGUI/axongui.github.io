@@ -19,29 +19,28 @@ func main() { axon.Serve(&Echo{}) }
 
 - 导出的方法/字段自动登记，名字首字母转小写（`Add` → `add`，`Total` → `total`）。
 - 字段可用 `axon:"名字"` 改登记名。
-- 返回 `error` 的方法在前端变成异常；自定义错误类型名实现 `AxonType() string`。
+- 返回 `error` 的方法在前端变成异常；自定义错误类型实现 `AxonType() string` 可指定类型名。
+- 控制器实例常驻：跨调用保留状态（字段一直有效），进程重启才归零。
+- 每读到一条请求就起一个 goroutine，多个调用可以并发执行；共享状态要自己加锁。
+- `axon.Run` 是旧入口名，仍保留为别名；新代码用 `axon.Serve`。
 
-`axon.Serve()` 与 Node 的 `serve()` 同名同义：把控制器挂到 stdio 上。
-`axon.Run` 是 v0.1.0 的旧名字，保留为 Deprecated 别名。
-
-一个进程挂多个控制器（协议 v2，需要 `axon-gui >= 5.8.11`）：
+一个进程挂多个控制器：
 
 ```go
 func main() { axon.Serve(&Echo{}, &Math{}) }
 ```
 
-多控制器时名字取类型名（`Echo`、`Math`），不能再用 `Options.Name` 改名；
-同进程的控制器共享生死。
+名字取类型名（`Echo`、`Math`），不能再用 `Options.Name` 改名；同进程的控制器共享生死。
 
 ## 注册与调用
 
 开发时用 `go run` 最省事：
 
 ```python
-AxonController.register(
-    RemoteController("Echo", "go", ["-C", "/repo/sdk/go", "run", "./echo"]),
-    id="Echo",
-)
+from axon import AxonController, RemoteController
+
+# 名字与控制器自报的名字一致（类型名 "Echo"）
+AxonController.register(RemoteController("Echo", "go", ["-C", "/repo/sdk/go", "run", "./echo"]))
 ```
 
 生产环境先编译，注册时直接指二进制——用户机器上不需要 Go 工具链，启动也快：
@@ -51,14 +50,23 @@ go build -o echo ./echo
 ```
 
 ```python
-AxonController.register(
-    RemoteController("Echo", "./echo", []),
-    id="Echo",
-)
+AxonController.register(RemoteController("Echo", "./echo", []))
 ```
 
-`RemoteController` 的第二个参数就是**可执行文件本身**；`"node"` / `"go"` 只是在开发期
-借用的解释器和工具链。相对路径按宿主进程的工作目录解析，建议写绝对路径，或者传 `cwd=`。
+多控制器二进制（一个进程里 `axon.Serve(&Echo{}, &Math{})`）用 `RemoteControllers`，
+名字由 hello 里的映射逐个给出：
+
+```python
+from axon import AxonController, RemoteControllers
+
+AxonController.register(RemoteControllers("./multi", []))
+# 或开发期：RemoteControllers("go", ["-C", "sdk/go", "run", "./multi"])
+```
+
+同一进程里的控制器共享生死；前端调用与单控制器完全一样：`await Axon.Math.mul(3, 4)`。
+
+`RemoteController` 的第二个参数就是**可执行文件本身**；`"go"` 只是在开发期借用的工具链。
+相对路径按宿主进程的工作目录解析，建议写绝对路径，或者传 `cwd=`：
 
 ```js
 await Axon.Echo.add(1, 2);   // 3
@@ -72,7 +80,7 @@ await Axon.Echo.total;       // 9
 # 开发期（借工具链）
 AXON_CONFORMANCE_PROFILE=go npx axon-conformance go -C sdk/go run ./echo
 
-# 编译后的二进制（零参数，5.8.10 起支持）
+# 编译后的二进制（零参数）
 go build -o ./echo ./echo
 AXON_CONFORMANCE_PROFILE=go npx axon-conformance ./echo
 
@@ -87,5 +95,7 @@ AXON_CONFORMANCE_MULTI="go -C sdk/go run ./multi" \
 
 ## 排错
 
-- 启动超时：`go -C sdk/go run ./echo` 手动跑，确认第一行是 `hello`。
+- 启动超时：`go -C sdk/go run ./echo` 手动跑，确认第一行是 `hello`；首次编译慢，可以调大
+  `timeout` 或改用编译好的二进制。
 - 日志写 `os.Stderr`；`fmt.Println` 会打断协议帧。
+- 名字对不上：前端是 `Axon.<类型名>`，Python 侧注册的第一个参数要与它一致。

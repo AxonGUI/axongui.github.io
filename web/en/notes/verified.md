@@ -55,15 +55,14 @@ Current result: **72 / 72** assertions pass, together with **21 / 21** multi-win
 
 The same assertions run with the controller swapped to a Node or Go process:
 `AXON_REMOTE_ECHO=node` / `AXON_REMOTE_ECHO=go python core-py/tests/run_web_tests.py` — both 72 / 72,
-so the frontend code is unchanged. Since protocol v2 you can also host several controllers in one
-process: with `AXON_REMOTE_MULTI=node` (or `go`) the bed runs 74 / 74, adding
+so the frontend code is unchanged. You can also host several controllers in one process: with
+`AXON_REMOTE_MULTI=node` (or `go`) the bed runs 74 / 74, adding
 `remote/multi_call` and `remote/multi_sibling`.
 The Node and Go SDKs share the Qt-free conformance suite `sdk/node/conformance.mjs` — 15 / 15 with
 one controller, 19 / 19 with several (for Go run `go -C sdk/go run ./echo` with
 `AXON_CONFORMANCE_PROFILE=go`).
-Since 5.8.11 the controller SDK is its own npm package, `axon-controller` (`axon-gui` no longer
-exports `axon-gui/controller`). The entry point `serve(a, b)` means the same as Go's
-`axon.Serve(&A{}, &B{})`; `axon.Run` is the old v0.1.0 name and stays only as a deprecated alias.
+The controller SDK is its own npm package, `axon-controller` (`axon-gui` does not export it). The entry point `serve(a, b)` means the same as Go's
+`axon.Serve(&A{}, &B{})`; `axon.Run` is the old entry name and stays only as an alias.
 A compiled Go binary and a Node SEA single file (`sdk/node/build-sea.mjs`, ~121 MB) pass the same
 suite: `go build -o /tmp/axon-echo ./echo`, then
 `AXON_CONFORMANCE_PROFILE=go npx axon-conformance /tmp/axon-echo` → `共 15 条, 失败 0 条`;
