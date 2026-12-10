@@ -64,7 +64,7 @@ one controller, 27 / 27 with several (for Go run `go -C sdk/go run ./echo` with
 assigning to a method name, a 1 MiB round trip, and `kwargs` (Node accepts, Go rejects loudly) —
 27 / 27 for all four SDKs; 5.8.13 added two protocol checks, and this round adds two routing checks (default single controller, explicit controller required when several) — the protocol error `type` must be `AxonInvokeError`
 (same in both languages) and `set` returns an explicit `value: null`.
-The controller SDK is its own npm package, `axon-controller` (`axon-gui` does not export it). The entry point `serve(a, b)` means the same as Go's
+The controller SDK is its own npm package, `axon-controller` (`axon-gui` does not export it). Since 5.8.16 all four SDKs agree on single-controller default routing and the hello shape: a request without `controller` goes to the only controller in the process, and multiple controllers require it explicitly. The entry point `serve(a, b)` means the same as Go's
 `axon.Serve(&A{}, &B{})`; `axon.Run` is the old entry name and stays only as an alias.
 A compiled Go binary and a Node SEA single file (`sdk/node/build-sea.mjs`, ~121 MB) pass the same
 suite: `go build -o /tmp/axon-echo ./echo`, then
