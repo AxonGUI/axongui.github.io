@@ -54,6 +54,21 @@ None of these have a real implementation in the framework, so none are declared:
 an ADR, and a conformance assertion. The extension route (and what each host would need) lives in the
 framework design doc, not in the user-facing API contract.
 
+## Diagnosing a failed load
+
+pywebview has no `loadFinished(bool)`, so the framework builds the result in two steps:
+
+- before `open_window` it probes the URL once: `file://` checks existence, `http(s)://` checks connectivity; a failure dispatches `loadFailed` and leaves `host.last_load(name)["ok"]` as `False`;
+- `ok` becomes `True` only when the `loaded` event arrives.
+
+```python
+host.open_window("main", "http://127.0.0.1:5173")
+print(host.last_load("main"))   # {'ok': False, 'url': 'http://127.0.0.1:5173'}
+```
+
+Boundary: the probe only catches "server not up / wrong path"; a real navigation error (e.g. a 500 error page)
+raises no event in pywebview — that one you have to read from the page.
+
 ## Choosing a host
 
 - Sync calls, custom scheme resources, crash diagnostics → Qt.
