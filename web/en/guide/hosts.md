@@ -50,7 +50,9 @@ if (caps.includes("sync")) {
 
 ## Why no tray / devtools / drag regions
 
-None of these have a real implementation in the framework, so none are declared: `window.tray`, `devtools` and `window.drag` are absent from every caps set, and `set_drag_regions` is gone from the host contract. They come back with an ADR when a real consumer exists.
+None of these have a real implementation in the framework, so none are declared: `window.tray`, `devtools` and `window.drag` are absent from every caps set, and `set_drag_regions` is gone from the host contract. They are optional extensions, not core semantics: a cap comes back only when there is a real consumer,
+an ADR, and a conformance assertion. The extension route (and what each host would need) lives in the
+framework design doc, not in the user-facing API contract.
 
 ## Choosing a host
 
