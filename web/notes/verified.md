@@ -632,6 +632,22 @@ macOS 之前是零读数。现在 `macos.yml` 在 GitHub 的两台原生 runner 
 ② 后缀区间（`bytes=-N`）自己 `seek(start)`（否则头写末尾、正文给的是文件头）。细节见
 [坑与内幕](/notes/pitfalls)。
 
+## 宿主能力矩阵（5.8.17）
+
+`Axon.caps` 现在只列真实实现的能力。此前它报出过 `window.frameless` / `window.tray` / `window.drag` / `devtools` 四项，
+而框架里没有一条路径真正实现它们——应用按 caps 写「有就启用」，拿到的是空承诺。
+
+| 断言 | 结果 | 怎么测的 |
+| --- | --- | --- |
+| Qt caps 恰好 6 项，不含 tray／drag／devtools／frameless | 1 / 1 | 验证台 `caps/honest`（真 QtHost） |
+| pywebview 的 caps 由宿主回传（不再恒空） | 15 / 15 | CI「pywebview 宿主（真实 WebKitGTK 端到端）」冒烟页 `caps_frameless` |
+| `frameless` 透传进 `create_window` | 同上 | 同上 |
+| `window_state` 含几何与焦点、`screens()` 非空 | 同上 | 同上 |
+| pywebview 宿主单测（含 `axon_env`） | 10 / 10 | `tests/run_pywebview_host_tests.py` |
+
+同一份冒烟在 Linux（WebKitGTK）与 Windows（WebView2）两条 CI 作业上各跑一次；
+能力矩阵见 [宿主能力矩阵](/guide/hosts)。
+
 ## Proxy 与 `await`（5.8.3）
 
 `await Axon.<控制器>` 之前会撞上 Promise 规范化读 `then` 的坑（见 pitfalls）。5.8.3 让控制器级与根代理对 `then`/`Symbol` 返回 `undefined`，于是可以直接 `await` 控制器本身。

@@ -292,6 +292,23 @@ clear the quarantine flag with `xattr -dr com.apple.quarantine AxonDocs` before 
 `macos-13` (Intel) has been retired by GitHub: putting it in a matrix does not fail, the job just
 **queues forever**. The current x86_64 standard image is `macos-15-intel`; arm64 is `macos-latest`.
 
+## Host capability matrix (5.8.17)
+
+`Axon.caps` now lists only capabilities that are actually implemented. It used to advertise
+`window.frameless` / `window.tray` / `window.drag` / `devtools`, none of which had a real code path —
+apps gating on caps were getting an empty promise.
+
+| Assertion | Result | How |
+| --- | --- | --- |
+| Qt caps are exactly 6, with no tray/drag/devtools/frameless | 1 / 1 | bed `caps/honest` (real QtHost) |
+| pywebview caps come back from the host (no longer empty) | 15 / 15 | CI "pywebview host (real WebKitGTK e2e)" smoke, `caps_frameless` |
+| `frameless` reaches `create_window` | same | same |
+| `window_state` carries geometry/focus, `screens()` is non-empty | same | same |
+| pywebview host unit tests (incl. `axon_env`) | 10 / 10 | `tests/run_pywebview_host_tests.py` |
+
+The same smoke runs on CI once on Linux (WebKitGTK) and once on Windows (WebView2);
+see [Host capabilities](/en/guide/hosts).
+
 ## Proxy and `await` (5.8.3)
 
 `await Axon.<controller>` used to trip over promise resolution reading `then` (see pitfalls). 5.8.3 makes the
