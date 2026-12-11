@@ -55,6 +55,20 @@ if (caps.includes("sync")) {
 这些能力是**可选的扩展**，不是核心语义：加回的前提是「真实消费方 + ADR + 一致性断言」三件齐备。
 托盘、开发者工具、区域拖拽的扩展路线与各宿主做法，记录在框架的设计文档里，不在用户可见的 API 合同里。
 
+## 加载失败怎么查
+
+pywebview 没有 `loadFinished(bool)`，框架用两段拼出可诊断的结果：
+
+- `open_window` 之前先探一次 URL：`file://` 看文件在不在，`http(s)://` 看服务通不通；失败会派发 `loadFailed` 事件，并让 `host.last_load(name)` 的 `ok` 为 `False`；
+- 拿到 `loaded` 事件才算 `ok=True`。
+
+```python
+host.open_window("main", "http://127.0.0.1:5173")
+print(host.last_load("main"))   # {'ok': False, 'url': 'http://127.0.0.1:5173'}
+```
+
+边界要说清：预检只能挡住「服务没起 / 路径写错」，真正的导航错误（例如 500 错误页）pywebview 不抛事件，这种情况只能从页面内容判断。
+
 ## 选型建议
 
 - 需要同步调用、自定义协议资源、崩溃诊断 → Qt。
