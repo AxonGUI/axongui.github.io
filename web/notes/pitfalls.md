@@ -435,6 +435,15 @@ arm64 是 `macos-latest`。
 顺带一条：macOS 上跑 Qt WebEngine 用 `QT_QPA_PLATFORM=cocoa`，不要用 `offscreen`——
 offscreen 平台的 `isExposed()` 也会返回 True，用它做「窗口是否真的出现」的判据会得到假绿。
 
+## 声明了「支持」但没有实现（5.4.x–5.8.16）
+
+`Axon.caps` 曾经报出 `window.frameless` / `window.tray` / `window.drag` / `devtools`，
+但框架里没有任何一条路径真正实现它们：Qt 只把拖拽区域存进 `_axon_drag_regions` 就再无消费方，
+pywebview 的 `window_state` 只回 `{exists}`。应用据此写「有就启用」的分支，在真机上等于拿到空承诺。
+
+5.8.17 起：未实现的能力不声明；`set_drag_regions` 从宿主契约删除；pywebview 补上
+`frameless`／完整 `window_state`／`screens`。判断「能不能用」只看 `Axon.caps`，不要再按宿主猜。
+
 ## `await Axon.控制器` 报 `Property then of Controller … not found`
 
 **症状**：`const calc = await Axon.Calc;` 抛 `Property then of Controller Calc of Web … not found`，或者 Promise 永远不 settle（取决于调用形态）。5.8.3 之前必现。
