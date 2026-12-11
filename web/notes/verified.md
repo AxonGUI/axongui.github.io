@@ -643,9 +643,10 @@ macOS 之前是零读数。现在 `macos.yml` 在 GitHub 的两台原生 runner 
 | pywebview 的 caps 由宿主回传（不再恒空） | 15 / 15 | CI「pywebview 宿主（真实 WebKitGTK 端到端）」冒烟页 `caps_frameless` |
 | `frameless` 透传进 `create_window` | 同上 | 同上 |
 | `window_state` 含几何与焦点、`screens()` 非空 | 同上 | 同上 |
-| pywebview 宿主单测（含 `axon_env`） | 10 / 10 | `tests/run_pywebview_host_tests.py` |
+| pywebview 宿主单测（含 `axon_env`、探针、capability error） | 12 / 12 | `tests/run_pywebview_host_tests.py` |
+| 加载失败可诊断（探针失败 → `loadFailed`，`last_load.ok=False`） | 见下 | `tests/run_pywebview_host_tests.py` 的 `probe_and_last_load` |
 
-同一份冒烟在 Linux（WebKitGTK）与 Windows（WebView2）两条 CI 作业上各跑一次；
+同一份冒烟在 Linux（WebKitGTK）、Windows（WebView2）、macOS（WKWebView）三条 CI 作业上各跑一次；
 能力矩阵见 [宿主能力矩阵](/guide/hosts)。
 
 ## Proxy 与 `await`（5.8.3）
