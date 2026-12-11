@@ -234,6 +234,15 @@ CI fails on `pip install "axon-gui>=<v>"` with
 failed job. Use the version URL to tell whether a release exists; use project-level `releases`
 to tell whether pip can install it.
 
+## Declared but not implemented (5.4.x–5.8.16)
+
+`Axon.caps` used to advertise `window.frameless` / `window.tray` / `window.drag` / `devtools`,
+none of which had a real code path: Qt only stored drag regions in `_axon_drag_regions` with no consumer,
+and pywebview's `window_state` returned just `{exists}`. Apps gating on caps were getting an empty promise.
+
+Since 5.8.17: unimplemented capabilities are not declared; `set_drag_regions` is gone from the host
+contract; pywebview gained `frameless` / full `window_state` / `screens`. Gate on `Axon.caps`, never guess by host.
+
 ## `await Axon.controller` throws `Property then of Controller … not found`
 
 **Symptom**: `const calc = await Axon.Calc;` throws `Property then of Controller Calc of Web … not found`, or the

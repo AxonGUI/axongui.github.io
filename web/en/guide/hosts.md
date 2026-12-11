@@ -1,0 +1,59 @@
+# Host capability matrix
+
+Axon's semantics (calls, properties, events, codec, multiple controllers, out-of-process controllers) are identical on every host. Hosts differ only in **window capabilities**, which the front end reads synchronously from `Axon.caps` and degrades on.
+
+Two hosts today:
+
+| Host | Install | Notes |
+| --- | --- | --- |
+| Qt (default) | `pip install axon-gui` | PySide6 + QWebEngine; sync calls, `axon://` resources, crash diagnostics |
+| pywebview | `pip install axon-gui pywebview` | System WebView (WebKitGTK / WebView2 / WKWebView); small and fast to start |
+
+```python
+from axon.hosts.pywebview import PyWebviewHost
+
+host = PyWebviewHost()
+host.register_controller(Echo())
+host.open_window("main", "http://127.0.0.1:5173", {"frameless": True})
+```
+
+## Capabilities
+
+| Capability | Qt | pywebview | How the front end checks |
+| --- | --- | --- | --- |
+| Sync calls | ✅ | ❌ | `Axon.caps.includes("sync")` |
+| Multiple windows | ✅ | ✅ | `window.multi` |
+| Window control / state | ✅ 9 operations | ✅ 5 (minimize/maximize/restore/fullscreen/close); state includes geometry and focus | `window.control` |
+| Screen info | ✅ | ✅ | `window.screens` |
+| Frameless window | ❌ | ✅ (whole-window drag) | `window.frameless` |
+| `axon://` + Range | ✅ | ❌ | `scheme.range` |
+| Renderer crash event | ✅ | ❌ | `renderCrash` |
+| Tray | ❌ | ❌ | `window.tray` |
+
+**Capabilities that are not implemented are absent from `Axon.caps`.** Do not probe capabilities by calling and catching: read caps first. Unsupported host operations raise `AxonCapabilityError` instead of silently degrading.
+
+## Degrading
+
+```js
+const caps = Axon.caps;
+
+if (!caps.includes("window.frameless")) {
+  // fall back to the system title bar
+}
+
+if (caps.includes("sync")) {
+  // sync calls (Qt only)
+}
+```
+
+`Axon.caps` is an empty array before the channel connects; read it after `AxonInit()`, not during first paint.
+
+## Why no tray / devtools / drag regions
+
+None of these have a real implementation in the framework, so none are declared: `window.tray`, `devtools` and `window.drag` are absent from every caps set, and `set_drag_regions` is gone from the host contract. They come back with an ADR when a real consumer exists.
+
+## Choosing a host
+
+- Sync calls, custom scheme resources, crash diagnostics → Qt.
+- Small footprint and fast start, no Qt dependency → pywebview; frameless windows with whole-window drag work there.
+- Cross-window calls and out-of-process controllers → both, with identical semantics.

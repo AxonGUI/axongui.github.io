@@ -1,0 +1,59 @@
+# 宿主能力矩阵
+
+Axon 的语义（调用、属性、事件、编解码、多控制器、进程外控制器）在所有宿主上一致；宿主的差异只体现在**窗口能力**上，前端通过 `Axon.caps` 同步读取，据此降级。
+
+目前有两套宿主：
+
+| 宿主 | 安装 | 说明 |
+| --- | --- | --- |
+| Qt（默认）| `pip install axon-gui` | PySide6 + QWebEngine；同步调用、`axon://` 资源、崩溃诊断齐全 |
+| pywebview | `pip install axon-gui pywebview` | 系统 WebView（WebKitGTK / WebView2 / WKWebView）；启动快、体积小 |
+
+```python
+from axon.hosts.pywebview import PyWebviewHost
+
+host = PyWebviewHost()
+host.register_controller(Echo())
+host.open_window("main", "http://127.0.0.1:5173", {"frameless": True})
+```
+
+## 能力对照
+
+| 能力 | Qt | pywebview | 前端怎么判断 |
+| --- | --- | --- | --- |
+| 同步调用 | ✅ | ❌ | `Axon.caps.includes("sync")` |
+| 多窗口 | ✅ | ✅ | `window.multi` |
+| 窗口控制 / 状态 | ✅ 9 种操作 | ✅ 5 种（最小化/最大化/还原/全屏/关闭），状态含几何与焦点 | `window.control` |
+| 屏幕信息 | ✅ | ✅ | `window.screens` |
+| 无边框窗口 | ❌ | ✅（整窗拖动） | `window.frameless` |
+| `axon://` + Range | ✅ | ❌ | `scheme.range` |
+| 渲染进程崩溃事件 | ✅ | ❌ | `renderCrash` |
+| 托盘 | ❌ | ❌ | `window.tray` |
+
+**没有实现的能力不会出现在 `Axon.caps` 里**。前端不要用「调用失败」来探测能力——先读 caps；宿主侧对不支持的操作抛 `AxonCapabilityError`，不会静默降级。
+
+## 不支持时怎么写
+
+```js
+const caps = Axon.caps;
+
+if (!caps.includes("window.frameless")) {
+  // 走系统标题栏
+}
+
+if (caps.includes("sync")) {
+  // 同步调用（仅 Qt）
+}
+```
+
+`Axon.caps` 在通道连上之前是空数组，所以首帧不要依赖它做布局决策；在 `AxonInit()` 之后读。
+
+## 为什么没有托盘 / 开发者工具 / 区域拖拽
+
+这三项在框架里没有真实实现，因此不声明：`window.tray`、`devtools`、`window.drag` 都不在 caps 中，宿主契约里的 `set_drag_regions` 也已删除。等有真实消费方时按 ADR 加回，而不是先写一个「声明了但调了没用」的 cap。
+
+## 选型建议
+
+- 需要同步调用、自定义协议资源、崩溃诊断 → Qt。
+- 需要小体积、快启动、无 Qt 依赖 → pywebview；无边框窗口与整窗拖动在 pywebview 上可用。
+- 需要跨窗口 + 进程外控制器 → 两者都支持，语义一致。
