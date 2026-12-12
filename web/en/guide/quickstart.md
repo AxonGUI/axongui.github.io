@@ -38,7 +38,7 @@ Apps you build yourself with `pip install axon-gui` are not affected.
 
 ## Route 1: generate a project from the official template (recommended)
 
-The template ships Vue 3 + Vite + TypeScript configured, ready for a real UI.
+Four templates ship configured and ready for a real UI: **Vue 3**, **React 19**, **Angular 22**, and **pywebview** — the last one hosts the page in the system WebView (WebKitGTK / WKWebView / WebView2) instead of Qt: smaller and faster to start, same front-end code.
 
 **The first step is still installing `axon-gui`** — the `init` command lives there and must be
 callable from any directory (installed globally, or in a standalone CLI environment such as
@@ -67,7 +67,7 @@ changes needed.
 axon-gui init myapp --shell
 ```
 
-`--shell` works with all three templates (vue / react / angular) — pick any with `-t`.
+`--shell` works with the Qt templates (vue / react / angular) — pick any with `-t`. The pywebview template has no `--shell`: its window is already the native system WebView.
 
 Templates live in [AxonGUI/templates](https://github.com/AxonGUI/templates) and evolve independently of the framework; the CLI reads its `main` branch and both repos run their own build + contract tests in CI.
 

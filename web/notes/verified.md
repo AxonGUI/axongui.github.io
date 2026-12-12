@@ -662,3 +662,8 @@ macOS 之前是零读数。现在 `macos.yml` 在 GitHub 的两台原生 runner 
 | 属性级 `await Axon.tools.info` 仍是 NOT_FOUND | 同上 | 负对照，证明只挡了控制器级 |
 
 回归：`accept_skeleton.py` 26 / 26（AxonOps 的 `bridge.ts` 已改成直接 `await` 控制器）。
+
+## 模板仓库
+
+- `templates` 仓新增 `pywebview` 模板与同名 CI 作业（ubuntu-24.04 + WebKitGTK + xvfb）：开窗 → `AxonInit()` → 调 `Axon.Greeter.greet()` → 断言回包，2026-12-12 首跑 PASS。
+- 模板的 `pyproject.toml` 由框架 `axon-gui init` 的 `deps` 字段生成（`pywebview>=6.2`），不装 `axon-shell`。
