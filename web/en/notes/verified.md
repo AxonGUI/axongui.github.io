@@ -324,3 +324,8 @@ controller-level and root proxies return `undefined` for `then`/`Symbol`, so the
 | property read `await Axon.tools.info` still NOT_FOUND | same run | negative control, proves only the controller level is guarded |
 
 Regression: `accept_skeleton.py` 26 / 26 (AxonOps's `bridge.ts` now awaits the controller directly).
+
+## Template repo
+
+- The `templates` repo gained a `pywebview` template and a CI job of the same name (ubuntu-24.04 + WebKitGTK + xvfb): open a real window, `AxonInit()`, call `Axon.Greeter.greet()`, assert the reply — first run PASS on 2026-12-12.
+- The template's `pyproject.toml` is generated from the framework's `deps` field (`pywebview>=6.2`) and never installs `axon-shell`.

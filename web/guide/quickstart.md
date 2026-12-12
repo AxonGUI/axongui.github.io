@@ -34,7 +34,7 @@ xattr -dr com.apple.quarantine AxonDocs
 
 ## 方式一：用官方模板生成项目（推荐）
 
-官方模板有三套：**Vue 3**、**React 19**、**Angular 22**，都配好了构建和示例，选一套直接开始写界面。
+官方模板有四套：**Vue 3**、**React 19**、**Angular 22**，以及不装 Qt 的 **pywebview**（用系统 WebView 开窗，启动更快、体积更小），都配好了构建和示例，选一套直接开始写界面。
 
 **第一步仍然是安装 `axon-gui`**——`init` 这个命令来自它，而且它要能在任意目录里调用
 （装在全局、或者用 `uv tool` / `pipx` 这类独立的命令行环境里），不能只在某个项目的
@@ -61,9 +61,10 @@ pip install --user axon-gui
 axon-gui init myapp                 # 默认 Vue 3
 axon-gui init myapp -t react        # React 19
 axon-gui init myapp -t angular      # Angular 22
+axon-gui init myapp -t pywebview    # 系统 WebView（不装 Qt）
 ```
 
-三套模板的用法完全一样：`main.py` 起窗口、`controller/` 写 Python、`web/` 写界面。
+四套模板的用法完全一样：`main.py` 起窗口、`controller/` 写 Python、`web/` 写界面；pywebview 那套把 `AxonGUI` 换成 `PyWebviewHost`，前端代码不变。
 想先看看有哪些：`axon-gui init --list`。
 
 ::: tip 只用装这一次
