@@ -645,6 +645,7 @@ macOS 之前是零读数。现在 `macos.yml` 在 GitHub 的两台原生 runner 
 | `window_state` 含几何与焦点、`screens()` 非空 | 同上 | 同上 |
 | pywebview 宿主单测（含 `axon_env`、探针、capability error） | 12 / 12 | `tests/run_pywebview_host_tests.py` |
 | 加载失败可诊断（探针失败 → `loadFailed`，`last_load.ok=False`） | 见下 | `tests/run_pywebview_host_tests.py` 的 `probe_and_last_load` |
+| 能力表契约（caps 词表 / 两宿主集合与文档矩阵精确相等 / 不支持的操作抛错） | 4 / 4 | `tests/run_host_caps_tests.py`，CI 类型检查 job |
 
 同一份冒烟在 Linux（WebKitGTK）、Windows（WebView2）、macOS（WKWebView）三条 CI 作业上各跑一次；
 能力矩阵见 [宿主能力矩阵](/guide/hosts)。

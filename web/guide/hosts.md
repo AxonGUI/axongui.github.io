@@ -74,3 +74,15 @@ print(host.last_load("main"))   # {'ok': False, 'url': 'http://127.0.0.1:5173'}
 - 需要同步调用、自定义协议资源、崩溃诊断 → Qt。
 - 需要小体积、快启动、无 Qt 依赖 → pywebview；无边框窗口与整窗拖动在 pywebview 上可用。
 - 需要跨窗口 + 进程外控制器 → 两者都支持，语义一致。
+
+## 宿主能力表怎么防漂移
+
+能力表有两处会写：本页矩阵与两个宿主的常量（`QT_CAPS` / `_PYWEBVIEW_CAPS`）。框架仓库里有一条契约测试把两边钉在一起：
+
+```bash
+cd core-py && uv run python tests/run_host_caps_tests.py
+```
+
+它断言三件事：caps 只能出现在固定词表里；两个宿主的集合与本页矩阵**精确相等**；声明为不支持的操作必须抛 `AxonCapabilityError`（不能静默 no-op）。CI 每次跑。
+
+所以给宿主加能力时的顺序是：先改测试里的期望集合 → 改宿主常量 → 改本页矩阵，三处不一致就红。
