@@ -81,6 +81,18 @@ print(host.last_load("main"))   # {'ok': False, 'url': 'http://127.0.0.1:5173'}
 
 边界要说清：预检只能挡住「服务没起 / 路径写错」，真正的导航错误（例如 500 错误页）pywebview 不抛事件，这种情况只能从页面内容判断。
 
+## Tauri（Rust 宿主，实验）
+
+`hosts/tauri`（框架仓库）是 Tauri 2 + Rust 宿主的最小实现：窗口由 Tauri 提供（WebKitGTK / WebView2 / WKWebView），控制器用 `sdk/rust` 的 `#[axon::controller]` 写在 Rust 里，前端用 `TauriTransport`。
+
+```bash
+cd hosts/tauri
+cargo build --release
+AXON_WEB_ROOT=$PWD/web ./target/release/axon-tauri-host
+```
+
+范围：单窗口、`call` / `get` / `set`、结果异步推回。**没有**压缩、同步调用、多窗口、托盘；`Axon.caps` 是空数组。它不在上面的能力矩阵里，也不进 caps 契约测试——接口稳定前按实验宿主对待。
+
 ## 选型建议
 
 - 需要同步调用、自定义协议资源、崩溃诊断 → Qt。
