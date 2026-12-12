@@ -304,7 +304,7 @@ apps gating on caps were getting an empty promise.
 | pywebview caps come back from the host (no longer empty) | 15 / 15 | CI "pywebview host (real WebKitGTK e2e)" smoke, `caps_frameless` |
 | `frameless` reaches `create_window` | same | same |
 | `window_state` carries geometry/focus, `screens()` is non-empty | same | same |
-| pywebview host unit tests (incl. `axon_env`, probe, capability error) | 12 / 12 | `tests/run_pywebview_host_tests.py` |
+| pywebview host unit tests (incl. `axon_env`, probe, capability error, `window_state` None semantics) | 13 / 13 | `tests/run_pywebview_host_tests.py` |
 | A failed load is diagnosable (probe fails → `loadFailed`, `last_load.ok=False`) | see below | `probe_and_last_load` in `tests/run_pywebview_host_tests.py` |
 | Capability-table contract (fixed vocabulary / both hosts equal the doc matrix / unsupported ops raise) | 4 / 4 | `tests/run_host_caps_tests.py`, CI type-check job |
 
