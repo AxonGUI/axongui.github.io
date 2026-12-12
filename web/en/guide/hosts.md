@@ -74,3 +74,15 @@ raises no event in pywebview — that one you have to read from the page.
 - Sync calls, custom scheme resources, crash diagnostics → Qt.
 - Small footprint and fast start, no Qt dependency → pywebview; frameless windows with whole-window drag work there.
 - Cross-window calls and out-of-process controllers → both, with identical semantics.
+
+## Keeping the capability table honest
+
+The table is written down twice: this page and the two host constants (`QT_CAPS` / `_PYWEBVIEW_CAPS`). A contract test in the framework repo pins them together:
+
+```bash
+cd core-py && uv run python tests/run_host_caps_tests.py
+```
+
+It asserts three things: every cap appears in a fixed vocabulary; both hosts match this page's matrix exactly; anything declared unsupported must raise `AxonCapabilityError` (never a silent no-op). CI runs it.
+
+So adding a host capability is: change the expected sets in the test → change the host constant → change this page. Any mismatch fails.

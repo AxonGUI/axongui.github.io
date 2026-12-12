@@ -306,6 +306,7 @@ apps gating on caps were getting an empty promise.
 | `window_state` carries geometry/focus, `screens()` is non-empty | same | same |
 | pywebview host unit tests (incl. `axon_env`, probe, capability error) | 12 / 12 | `tests/run_pywebview_host_tests.py` |
 | A failed load is diagnosable (probe fails → `loadFailed`, `last_load.ok=False`) | see below | `probe_and_last_load` in `tests/run_pywebview_host_tests.py` |
+| Capability-table contract (fixed vocabulary / both hosts equal the doc matrix / unsupported ops raise) | 4 / 4 | `tests/run_host_caps_tests.py`, CI type-check job |
 
 The same smoke runs on CI once on Linux (WebKitGTK), once on Windows (WebView2), and once on macOS (WKWebView);
 see [Host capabilities](/en/guide/hosts).
