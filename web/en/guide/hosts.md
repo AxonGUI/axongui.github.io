@@ -86,3 +86,16 @@ cd core-py && uv run python tests/run_host_caps_tests.py
 It asserts three things: every cap appears in a fixed vocabulary; both hosts match this page's matrix exactly; anything declared unsupported must raise `AxonCapabilityError` (never a silent no-op). CI runs it.
 
 So adding a host capability is: change the expected sets in the test → change the host constant → change this page. Any mismatch fails.
+
+
+## Tauri (Rust host, experimental)
+
+`hosts/tauri` (framework repo) is a minimal Tauri 2 + Rust host: the window comes from Tauri (WebKitGTK / WebView2 / WKWebView), controllers are written in Rust with `#[axon::controller]` from `sdk/rust`, and the front end uses `TauriTransport`.
+
+```bash
+cd hosts/tauri
+cargo build --release
+AXON_WEB_ROOT=$PWD/web ./target/release/axon-tauri-host
+```
+
+Scope: single window, `call` / `get` / `set`, async reply push. **No** compression, sync calls, multi-window or tray; `Axon.caps` is empty. It is not in the capability matrix above and does not join the caps contract test — treat it as experimental until the interface settles.
