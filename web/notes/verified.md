@@ -643,7 +643,7 @@ macOS 之前是零读数。现在 `macos.yml` 在 GitHub 的两台原生 runner 
 | pywebview 的 caps 由宿主回传（不再恒空） | 15 / 15 | CI「pywebview 宿主（真实 WebKitGTK 端到端）」冒烟页 `caps_frameless` |
 | `frameless` 透传进 `create_window` | 同上 | 同上 |
 | `window_state` 含几何与焦点、`screens()` 非空 | 同上 | 同上 |
-| pywebview 宿主单测（含 `axon_env`、探针、capability error） | 12 / 12 | `tests/run_pywebview_host_tests.py` |
+| pywebview 宿主单测（含 `axon_env`、探针、capability error、`window_state` 的 None 语义） | 13 / 13 | `tests/run_pywebview_host_tests.py` |
 | 加载失败可诊断（探针失败 → `loadFailed`，`last_load.ok=False`） | 见下 | `tests/run_pywebview_host_tests.py` 的 `probe_and_last_load` |
 | 能力表契约（caps 词表 / 两宿主集合与文档矩阵精确相等 / 不支持的操作抛错） | 4 / 4 | `tests/run_host_caps_tests.py`，CI 类型检查 job |
 

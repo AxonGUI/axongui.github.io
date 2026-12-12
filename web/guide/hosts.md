@@ -30,6 +30,18 @@ host.open_window("main", "http://127.0.0.1:5173", {"frameless": True})
 | 渲染进程崩溃事件 | ✅ | ❌ | `renderCrash` |
 | 托盘 | ❌ | ❌ | `window.tray` |
 
+## `window_state` 里的 `null` 是什么意思
+
+Qt 的窗口状态全部可读（可见、最小化、最大化、全屏、焦点、几何）；pywebview 只有几何与置顶可读，最小化/最大化/全屏只有**事件**没有读回，可见/焦点连属性都没有。
+
+所以 pywebview 下这几个字段返回 `null`，含义是「该后端不报告」，不是「没有最小化」：
+
+```python
+state = host.window_state("main")
+if state["minimized"] is None:
+    pass  # 这个后端不报告，别据此判断
+```
+
 **没有实现的能力不会出现在 `Axon.caps` 里**。前端不要用「调用失败」来探测能力——先读 caps；宿主侧对不支持的操作抛 `AxonCapabilityError`，不会静默降级。
 
 ## 不支持时怎么写
