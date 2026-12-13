@@ -100,4 +100,4 @@ AXON_WEB_ROOT=$PWD/web ./target/release/axon-tauri-host
 
 Rust controllers can also call the front end: the host's `axon_controller::js::install` pushes requests into the page, the page registers `AxonController.register("MyJs", { ping: () => "pong" })`, and a controller calls `axon_controller::js::call("MyJs", "ping", vec![], 5000)` to get the value back (blocking until reply or timeout).
 
-Scope: single window, `call` / `get` / `set`, async reply push. **No** compression, sync calls, multi-window or tray; `Axon.caps` is empty. It is not in the capability matrix above and does not join the caps contract test — treat it as experimental until the interface settles.
+Scope: single window, `call` / `get` / `set`, async reply push, and large-string compression (≥256KB, same rules as the framework). **No** sync calls, multi-window or tray; `Axon.caps` currently holds only `["codec"]`. It is not in the capability matrix above and does not join the caps contract test — treat it as experimental until the interface settles.
