@@ -6,7 +6,7 @@ Two hosts today:
 
 | Host | Install | Notes |
 | --- | --- | --- |
-| Qt (default) | `pip install axon-gui` | PySide6 + QWebEngine; sync calls, `axon://` resources, crash diagnostics |
+| Qt (default) | `pip install axon-gui` | PySide6 + QWebEngine; `axon://` resources, crash diagnostics |
 | pywebview | `pip install axon-gui pywebview` | System WebView (WebKitGTK / WebView2 / WKWebView); small and fast to start |
 
 ```python
@@ -21,7 +21,6 @@ host.open_window("main", "http://127.0.0.1:5173", {"frameless": True})
 
 | Capability | Qt | pywebview | How the front end checks |
 | --- | --- | --- | --- |
-| Sync calls | ✅ | ❌ | `Axon.caps.includes("sync")` |
 | Multiple windows | ✅ | ✅ | `window.multi` |
 | Window control / state | ✅ 9 operations | ✅ 5 (minimize/maximize/restore/fullscreen/close); state includes geometry and focus | `window.control` |
 | Screen info | ✅ | ✅ | `window.screens` |
@@ -41,9 +40,6 @@ if (!caps.includes("window.frameless")) {
   // fall back to the system title bar
 }
 
-if (caps.includes("sync")) {
-  // sync calls (Qt only)
-}
 ```
 
 `Axon.caps` is an empty array before the channel connects; read it after `AxonInit()`, not during first paint.

@@ -6,7 +6,7 @@ Axon 的语义（调用、属性、事件、编解码、多控制器、进程外
 
 | 宿主 | 安装 | 说明 |
 | --- | --- | --- |
-| Qt（默认）| `pip install axon-gui` | PySide6 + QWebEngine；同步调用、`axon://` 资源、崩溃诊断齐全 |
+| Qt（默认）| `pip install axon-gui` | PySide6 + QWebEngine；`axon://` 资源、崩溃诊断齐全 |
 | pywebview | `pip install axon-gui pywebview` | 系统 WebView（WebKitGTK / WebView2 / WKWebView）；启动快、体积小 |
 
 ```python
@@ -21,7 +21,6 @@ host.open_window("main", "http://127.0.0.1:5173", {"frameless": True})
 
 | 能力 | Qt | pywebview | 前端怎么判断 |
 | --- | --- | --- | --- |
-| 同步调用 | ✅ | ❌ | `Axon.caps.includes("sync")` |
 | 多窗口 | ✅ | ✅ | `window.multi` |
 | 窗口控制 / 状态 | ✅ 9 种操作 | ✅ 5 种（最小化/最大化/还原/全屏/关闭），状态含几何与焦点 | `window.control` |
 | 屏幕信息 | ✅ | ✅ | `window.screens` |
@@ -53,16 +52,15 @@ if (!caps.includes("window.frameless")) {
   // 走系统标题栏
 }
 
-if (caps.includes("sync")) {
-  // 同步调用（仅 Qt）
-}
 ```
 
 `Axon.caps` 在通道连上之前是空数组，所以首帧不要依赖它做布局决策；在 `AxonInit()` 之后读。
 
-## 为什么没有托盘 / 开发者工具 / 区域拖拽
+## 为什么没有同步调用 / 托盘 / 开发者工具 / 区域拖拽
 
-这三项在框架里没有真实实现，因此不声明：`window.tray`、`devtools`、`window.drag` 都不在 caps 中，宿主契约里的 `set_drag_regions` 也已删除。等有真实消费方时按 ADR 加回，而不是先写一个「声明了但调了没用」的 cap。
+这些在框架里都没有真实实现，因此不声明。**同步调用**：WebView 的前端→宿主 IPC 只能是 Promise，主线程不能阻塞；宿主→前端是异步的 `js::call`。要宣称 `sync` 必须先有真实的阻塞通道（例如 `BlockingQueuedConnection`）与对应断言——之前 Qt 声明过它，现已删除。
+
+其余三项同理：`window.tray`、`devtools`、`window.drag` 都不在 caps 中，宿主契约里的 `set_drag_regions` 也已删除。等有真实消费方时按 ADR 加回，而不是先写一个「声明了但调了没用」的 cap。
 
 这些能力是**可选的扩展**，不是核心语义：加回的前提是「真实消费方 + ADR + 一致性断言」三件齐备。
 托盘、开发者工具、区域拖拽的扩展路线与各宿主做法，记录在框架的设计文档里，不在用户可见的 API 合同里。
@@ -101,7 +99,7 @@ Rust 控制器也可以调前端：宿主的 `axon_controller::js::install` 负�
 
 ## 选型建议
 
-- 需要同步调用、自定义协议资源、崩溃诊断 → Qt。
+- 需要自定义协议资源、崩溃诊断 → Qt。
 - 需要小体积、快启动、无 Qt 依赖 → pywebview；无边框窗口与整窗拖动在 pywebview 上可用。
 - 需要跨窗口 + 进程外控制器 → 两者都支持，语义一致。
 
