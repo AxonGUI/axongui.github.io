@@ -670,3 +670,11 @@ Tauri（Rust）宿主的开窗冒烟同样在三处各通过一次（`SMOKE PASS
 
 - `templates` 仓新增 `pywebview` 模板与同名 CI 作业（ubuntu-24.04 + WebKitGTK + xvfb）：开窗 → `AxonInit()` → 调 `Axon.Greeter.greet()` → 断言回包，2026-12-12 首跑 PASS。
 - 模板的 `pyproject.toml` 由框架 `axon-gui init` 的 `deps` 字段生成（`pywebview>=6.2`），不装 `axon-shell`。
+
+## 6.0.8：模板与宿主目录归一
+
+- 模板 id 改成「宿主-框架」：`pyside6-vue` / `pywebview-react` / `tauri-angular`…，共 10 套（含 `pywebview-vanilla`）；旧 id（`vue` / `react` / `angular`）作为别名保留，`axon-gui init -t vue` 仍然可用。
+- Tauri 模板的 `src-tauri` 依赖钉 `tag = "v6.0.8"`；走 `--deps github` 时改钉分支，便于跟进未发布改动。
+- 四个宿主的 caps 增 `codec`（经 `AxonEnv.caps` 读出）；`axon-gui` CLI 增 `serve-rust` 别名。
+- 读数：web 76 / 76、多窗口 32 / 32、conformance 单控制器 22 / 22 与多控制器 26 / 26、parity 24 / 24。
+

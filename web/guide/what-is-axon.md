@@ -34,7 +34,7 @@ Axon("MainView").Chart.redraw([1, 2, 3])
 | --- | --- | --- |
 | [`axon-gui`](https://pypi.org/project/axon-gui/)（Python + npm） | 运行时：窗口、通道、`Axon` 语法糖、事件、Store、跨窗口 | 必须 |
 | [`axon-shell`](https://github.com/AxonGUI/AxonShell) | 可选外观层：无边框窗口、拖拽/缩放命中、窗口控制、原生菜单 | 想要自绘标题栏时 |
-| [`templates`](https://github.com/AxonGUI/templates) | Vue 3 / React 19 / Angular 20 三套起步模板 | `axon-gui init` 自动取 |
+| [`templates`](https://github.com/AxonGUI/templates) | 10 套起步模板：PySide6 / pywebview / Tauri 三个宿主 × Vue 3 / React 19 / Angular，外加 pywebview-vanilla | `axon-gui init` 自动取 |
 
 ## 一次调用是怎么走的
 
