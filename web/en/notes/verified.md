@@ -333,3 +333,11 @@ Regression: `accept_skeleton.py` 26 / 26 (AxonOps's `bridge.ts` now awaits the c
 
 - The `templates` repo gained a `pywebview` template and a CI job of the same name (ubuntu-24.04 + WebKitGTK + xvfb): open a real window, `AxonInit()`, call `Axon.Greeter.greet()`, assert the reply — first run PASS on 2026-12-12.
 - The template's `pyproject.toml` is generated from the framework's `deps` field (`pywebview>=6.2`) and never installs `axon-shell`.
+
+## 6.0.8: template and host-directory unification
+
+- Template ids now use a host-framework form (`pyside6-vue`, `pywebview-react`, `tauri-angular`, …; 10 in total including `pywebview-vanilla`). The old ids (`vue` / `react` / `angular`) remain as aliases, so `axon-gui init -t vue` still works.
+- Tauri templates pin `src-tauri` to `tag = "v6.0.8"`; `--deps github` switches to a branch for unreleased changes.
+- All four hosts now declare the `codec` cap (read via `AxonEnv.caps`); the `axon-gui` CLI gained a `serve-rust` alias.
+- Readings: web 76 / 76, multi-window 32 / 32, conformance 22 / 22 single and 26 / 26 multi, parity 24 / 24.
+
