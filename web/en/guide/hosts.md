@@ -100,4 +100,8 @@ AXON_WEB_ROOT=$PWD/web ./target/release/axon-tauri-host
 
 Rust controllers can also call the front end: the host's `axon_controller::js::install` pushes requests into the page, the page registers `AxonController.register("MyJs", { ping: () => "pong" })`, and a controller calls `axon_controller::js::call("MyJs", "ping", vec![], 5000)` to get the value back (blocking until reply or timeout).
 
-Scope: `call` / `get` / `set`, async reply push, large-string compression (≥256KB, same rules as the framework), and cross-window `AxonCross.windows()` / `call` / `broadcast` / `emit`. Windows are created by the host (the example opens a second one with `AXON_TAURI_SECOND=1`); the JS side cannot open windows on its own. **No** sync calls or tray; `Axon.caps` currently holds only `["codec"]`. It is not in the capability matrix above and does not join the caps contract test — treat it as experimental until the interface settles.
+Scope: `call` / `get` / `set`, async reply push, large-string compression (≥256KB, same rules as the framework), cross-window `AxonCross.windows()` / `call` / `broadcast` / `emit`, window control (`axon_window_control`: hide/show/maximize/unmaximize/fullscreen/minimize/close/focus, with `axon_window_state`), and a tray (declared only when it was created successfully). Windows are created by the host (the example opens a second one with `AXON_TAURI_SECOND=1`); the JS side cannot open windows on its own.
+
+Platforms: the window smoke runs in CI on Linux (WebKitGTK), Windows (WebView2) and macOS (WKWebView); `tauri build --bundles deb` produces a `.deb`.
+
+`Axon.caps` declares `codec` and `window.control`, plus `tray` when a tray is available. **No** sync calls (webview IPC is Promise-based; the main thread cannot block). It is not in the capability matrix above and does not join the caps contract test — treat it as experimental until the interface settles.

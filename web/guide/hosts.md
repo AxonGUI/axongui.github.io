@@ -93,7 +93,11 @@ AXON_WEB_ROOT=$PWD/web ./target/release/axon-tauri-host
 
 Rust 控制器也可以调前端：宿主的 `axon_controller::js::install` 负责把请求推进页面，页面用 `AxonController.register("MyJs", { ping: () => "pong" })` 注册，控制器里 `axon_controller::js::call("MyJs", "ping", vec![], 5000)` 就能拿到返回值（阻塞到回包或超时）。
 
-范围：`call` / `get` / `set`、结果异步推回、大字符串压缩（≥256KB，规则与框架一致）、跨窗口 `AxonCross.windows()` / `call` / `broadcast` / `emit`。窗口由宿主创建（示例用 `AXON_TAURI_SECOND=1` 开第二个），JS 侧不能自行开窗；**没有**同步调用、托盘，`Axon.caps` 目前只有 `["codec"]`。它不在上面的能力矩阵里，也不进 caps 契约测试——接口稳定前按实验宿主对待。
+范围：`call` / `get` / `set`、结果异步推回、大字符串压缩（≥256KB，规则与框架一致）、跨窗口 `AxonCross.windows()` / `call` / `broadcast` / `emit`、窗口控制（`axon_window_control`：hide/show/maximize/unmaximize/fullscreen/minimize/close/focus，配合 `axon_window_state`）、托盘（创建成功才声明）。窗口由宿主创建（示例用 `AXON_TAURI_SECOND=1` 开第二个），JS 侧不能自行开窗。
+
+平台：Linux（WebKitGTK）、Windows（WebView2）、macOS（WKWebView）三处的开窗冒烟都在 CI 里跑；`tauri build --bundles deb` 产出 `.deb`。
+
+`Axon.caps` 声明 `codec`、`window.control`，托盘可用时再加 `tray`；**没有**同步调用（WebView 的 IPC 是 Promise，主线程不能阻塞）。它不在上面的能力矩阵里，也不进 caps 契约测试——接口稳定前按实验宿主对待。
 
 ## 选型建议
 

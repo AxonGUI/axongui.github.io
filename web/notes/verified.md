@@ -650,6 +650,9 @@ macOS 之前是零读数。现在 `macos.yml` 在 GitHub 的两台原生 runner 
 同一份冒烟在 Linux（WebKitGTK）、Windows（WebView2）、macOS（WKWebView）三条 CI 作业上各跑一次；
 能力矩阵见 [宿主能力矩阵](/guide/hosts)。
 
+Tauri（Rust）宿主的开窗冒烟同样在三处各通过一次（`SMOKE PASS … win=ok`），窗口控制以 `hide`/`show` 往返为断言；
+托盘在无 appindicator 的容器里自动降级，不声明 `tray`。
+
 ## Proxy 与 `await`（5.8.3）
 
 `await Axon.<控制器>` 之前会撞上 Promise 规范化读 `then` 的坑（见 pitfalls）。5.8.3 让控制器级与根代理对 `then`/`Symbol` 返回 `undefined`，于是可以直接 `await` 控制器本身。

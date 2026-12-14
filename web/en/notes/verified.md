@@ -311,6 +311,10 @@ apps gating on caps were getting an empty promise.
 The same smoke runs on CI once on Linux (WebKitGTK), once on Windows (WebView2), and once on macOS (WKWebView);
 see [Host capabilities](/en/guide/hosts).
 
+The Tauri (Rust) host's window smoke also passes on all three platforms (`SMOKE PASS … win=ok`); window control is
+asserted with a `hide`/`show` round trip, and the tray degrades gracefully (no `tray` cap) in containers without
+appindicator.
+
 ## Proxy and `await` (5.8.3)
 
 `await Axon.<controller>` used to trip over promise resolution reading `then` (see pitfalls). 5.8.3 makes the
