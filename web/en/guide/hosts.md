@@ -2,12 +2,13 @@
 
 Axon's semantics (calls, properties, events, codec, multiple controllers, out-of-process controllers) are identical on every host. Hosts differ only in **window capabilities**, which the front end reads synchronously from `Axon.caps` and degrades on.
 
-Two hosts today:
+Three hosts today:
 
 | Host | Install | Notes |
 | --- | --- | --- |
 | Qt (default) | `pip install axon-gui` | PySide6 + QWebEngine; `axon://` resources, crash diagnostics |
-| pywebview | `pip install axon-gui pywebview` | System WebView (WebKitGTK / WebView2 / WKWebView); small and fast to start |
+| pywebview | `pip install axon-gui pywebview` | System WebView (WebKitGTK / WebView2 / WKWebView); small, fast to start, frameless |
+| Tauri 2 (experimental) | ships in the repo at `hosts/rust/tauri`; `cargo build --release` | Rust host; three-platform WebView; `.deb` bundling |
 
 ```python
 from axon.hosts.pywebview import PyWebviewHost
@@ -19,15 +20,16 @@ host.open_window("main", "http://127.0.0.1:5173", {"frameless": True})
 
 ## Capabilities
 
-| Capability | Qt | pywebview | How the front end checks |
-| --- | --- | --- | --- |
-| Multiple windows | ✅ | ✅ | `window.multi` |
-| Window control / state | ✅ 9 operations | ✅ 5 (minimize/maximize/restore/fullscreen/close); state includes geometry and focus | `window.control` |
-| Screen info | ✅ | ✅ | `window.screens` |
-| Frameless window | ❌ | ✅ (whole-window drag) | `window.frameless` |
-| `axon://` + Range | ✅ | ❌ | `scheme.range` |
-| Renderer crash event | ✅ | ❌ | `renderCrash` |
-| Tray | ❌ | ❌ | `window.tray` |
+| Capability | Qt | pywebview | Tauri 2 | How the front end checks |
+| --- | --- | --- | --- | --- |
+| Multiple windows | ✅ | ✅ | ⚠ host-created only | `window.multi` |
+| Window control / state | ✅ 9 operations | ✅ 5 (minimize/maximize/restore/fullscreen/close); state includes geometry and focus | ✅ 9 operations + state | `window.control` |
+| Screen info | ✅ | ✅ | ❌ | `window.screens` |
+| Frameless window | ❌ | ✅ (whole-window drag) | ❌ | `window.frameless` |
+| `axon://` + Range | ✅ | ❌ | ❌ | `scheme.range` |
+| Renderer crash event | ✅ | ❌ | ❌ | `renderCrash` |
+| Large-string codec | ✅ | ✅ | ✅ | `codec` |
+| Tray | ❌ | ❌ | ⚠ declared only when created | `tray` |
 
 **Capabilities that are not implemented are absent from `Axon.caps`.** Do not probe capabilities by calling and catching: read caps first. Unsupported host operations raise `AxonCapabilityError` instead of silently degrading.
 
@@ -86,10 +88,10 @@ So adding a host capability is: change the expected sets in the test → change 
 
 ## Tauri (Rust host, experimental)
 
-`hosts/tauri` (framework repo) is a minimal Tauri 2 + Rust host: the window comes from Tauri (WebKitGTK / WebView2 / WKWebView), controllers are written in Rust with `#[axon::controller]` from `sdk/rust`, and the front end uses `TauriTransport`.
+`hosts/rust/tauri` (framework repo) is a minimal Tauri 2 + Rust host: the window comes from Tauri (WebKitGTK / WebView2 / WKWebView), controllers are written in Rust with `#[axon::controller]` from `sdk/rust`, and the front end uses `TauriTransport`.
 
 ```bash
-cd hosts/tauri
+cd hosts/rust/tauri
 cargo build --release
 AXON_WEB_ROOT=$PWD/web ./target/release/axon-tauri-host
 ```
@@ -100,4 +102,4 @@ Scope: `call` / `get` / `set`, async reply push, large-string compression (≥25
 
 Platforms: the window smoke runs in CI on Linux (WebKitGTK), Windows (WebView2) and macOS (WKWebView); `tauri build --bundles deb` produces a `.deb`.
 
-`Axon.caps` declares `codec` and `window.control`, plus `tray` when a tray is available. **No** sync calls (webview IPC is Promise-based; the main thread cannot block). It is not in the capability matrix above and does not join the caps contract test — treat it as experimental until the interface settles.
+`Axon.caps` declares `codec` and `window.control`, plus `tray` when a tray is available. **No** sync calls (webview IPC is Promise-based; the main thread cannot block). It is not in `run_host_caps_tests.py` (that test only covers the Python hosts), so its caps are guarded by the three-platform smoke (hide→show round-trip and codec round-trip).

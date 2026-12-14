@@ -1,3 +1,7 @@
+## Host-adapter import paths (since 6.0.7)
+
+6.0.7 turned the host adapters into packages: `axon.hosts.qt` / `axon.hosts.pywebview` import exactly as before, but `axon.hosts.qt_magicgui` no longer exists — import `AxonMagicGUI` from `axon.hosts.qt.magicgui` (usually just `from axon import AxonMagicGUI`). The front-end transports' source paths are now `core-js/lib/hosts/{qt,pywebview,tauri}.ts`; the package export names (`QWebChannelTransport`, …) are unchanged.
+
 ## Logging to stdout from an external controller corrupts protocol frames (since 5.8.8)
 
 **Symptom**: right after registering a Node/Go controller the first call fails with "the first

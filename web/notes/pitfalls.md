@@ -305,6 +305,13 @@ twoslash / Python 悬停这两条路径是「自己用 shiki 渲染好 HTML 再�
 另外 `npm run pyhover` 要用**装了 axon-gui 的解释器**跑（`AXON_PYTHON=...`）。
 用系统 python3 跑不会报错，只是解析不到从 `axon` 导入的符号，277 条会静默掉成 57 条——脚本现在会直接拒绝并提示。
 
+## 宿主适配的导入路径（6.0.7 起）
+
+6.0.7 把宿主适配收成包：`axon.hosts.qt` / `axon.hosts.pywebview` 的导入**不变**，但
+`axon.hosts.qt_magicgui` 已不存在——`AxonMagicGUI` 改从 `axon.hosts.qt.magicgui` 导入
+（通常直接 `from axon import AxonMagicGUI` 即可）。前端传输的源码路径也变成
+`core-js/lib/hosts/{qt,pywebview,tauri}.ts`；包导出名（`QWebChannelTransport` 等）不变。
+
 ## 悬停框里冒出一行 `<!--::markdown-it-async::…-->`
 
 VitePress 2 用内置的 `markdown-it-async` 让 markdown 插件可以异步：异步高亮还没回来时先写

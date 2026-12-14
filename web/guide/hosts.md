@@ -2,12 +2,13 @@
 
 Axon 的语义（调用、属性、事件、编解码、多控制器、进程外控制器）在所有宿主上一致；宿主的差异只体现在**窗口能力**上，前端通过 `Axon.caps` 同步读取，据此降级。
 
-目前有两套宿主：
+目前有三套宿主：
 
 | 宿主 | 安装 | 说明 |
 | --- | --- | --- |
 | Qt（默认）| `pip install axon-gui` | PySide6 + QWebEngine；`axon://` 资源、崩溃诊断齐全 |
-| pywebview | `pip install axon-gui pywebview` | 系统 WebView（WebKitGTK / WebView2 / WKWebView）；启动快、体积小 |
+| pywebview | `pip install axon-gui pywebview` | 系统 WebView（WebKitGTK / WebView2 / WKWebView）；启动快、体积小、可无边框 |
+| Tauri 2（实验） | 仓库自带 `hosts/rust/tauri`，`cargo build --release` | Rust 宿主；三平台 WebView，`.deb` 可打包 |
 
 ```python
 from axon.hosts.pywebview import PyWebviewHost
@@ -19,15 +20,16 @@ host.open_window("main", "http://127.0.0.1:5173", {"frameless": True})
 
 ## 能力对照
 
-| 能力 | Qt | pywebview | 前端怎么判断 |
-| --- | --- | --- | --- |
-| 多窗口 | ✅ | ✅ | `window.multi` |
-| 窗口控制 / 状态 | ✅ 9 种操作 | ✅ 5 种（最小化/最大化/还原/全屏/关闭），状态含几何与焦点 | `window.control` |
-| 屏幕信息 | ✅ | ✅ | `window.screens` |
-| 无边框窗口 | ❌ | ✅（整窗拖动） | `window.frameless` |
-| `axon://` + Range | ✅ | ❌ | `scheme.range` |
-| 渲染进程崩溃事件 | ✅ | ❌ | `renderCrash` |
-| 托盘 | ❌ | ❌ | `window.tray` |
+| 能力 | Qt | pywebview | Tauri 2 | 前端怎么判断 |
+| --- | --- | --- | --- | --- |
+| 多窗口 | ✅ | ✅ | ⚠ 只能宿主创建 | `window.multi` |
+| 窗口控制 / 状态 | ✅ 9 种操作 | ✅ 5 种（最小化/最大化/还原/全屏/关闭），状态含几何与焦点 | ✅ 9 种操作 + 状态 | `window.control` |
+| 屏幕信息 | ✅ | ✅ | ❌ | `window.screens` |
+| 无边框窗口 | ❌ | ✅（整窗拖动） | ❌ | `window.frameless` |
+| `axon://` + Range | ✅ | ❌ | ❌ | `scheme.range` |
+| 渲染进程崩溃事件 | ✅ | ❌ | ❌ | `renderCrash` |
+| 大字符串压缩 | ✅ | ✅ | ✅ | `codec` |
+| 托盘 | ❌ | ❌ | ⚠ 创建成功才声明 | `tray` |
 
 ## `window_state` 里的 `null` 是什么意思
 
@@ -81,10 +83,10 @@ print(host.last_load("main"))   # {'ok': False, 'url': 'http://127.0.0.1:5173'}
 
 ## Tauri（Rust 宿主，实验）
 
-`hosts/tauri`（框架仓库）是 Tauri 2 + Rust 宿主的最小实现：窗口由 Tauri 提供（WebKitGTK / WebView2 / WKWebView），控制器用 `sdk/rust` 的 `#[axon::controller]` 写在 Rust 里，前端用 `TauriTransport`。
+`hosts/rust/tauri`（框架仓库）是 Tauri 2 + Rust 宿主的最小实现：窗口由 Tauri 提供（WebKitGTK / WebView2 / WKWebView），控制器用 `sdk/rust` 的 `#[axon::controller]` 写在 Rust 里，前端用 `TauriTransport`。
 
 ```bash
-cd hosts/tauri
+cd hosts/rust/tauri
 cargo build --release
 AXON_WEB_ROOT=$PWD/web ./target/release/axon-tauri-host
 ```
@@ -95,13 +97,19 @@ Rust 控制器也可以调前端：宿主的 `axon_controller::js::install` 负�
 
 平台：Linux（WebKitGTK）、Windows（WebView2）、macOS（WKWebView）三处的开窗冒烟都在 CI 里跑；`tauri build --bundles deb` 产出 `.deb`。
 
-`Axon.caps` 声明 `codec`、`window.control`，托盘可用时再加 `tray`；**没有**同步调用（WebView 的 IPC 是 Promise，主线程不能阻塞）。它不在上面的能力矩阵里，也不进 caps 契约测试——接口稳定前按实验宿主对待。
+`Axon.caps` 声明 `codec`、`window.control`，托盘可用时再加 `tray`；**没有**同步调用（WebView 的 IPC 是 Promise，主线程不能阻塞）。宿主是 Rust 实现，所以它不在 `run_host_caps_tests.py`（只覆盖 Python 宿主）里，caps 由三平台冒烟断言（`hide`→`show` 往返与 codec 往返）。
 
 ## 选型建议
 
 - 需要自定义协议资源、崩溃诊断 → Qt。
 - 需要小体积、快启动、无 Qt 依赖 → pywebview；无边框窗口与整窗拖动在 pywebview 上可用。
-- 需要跨窗口 + 进程外控制器 → 两者都支持，语义一致。
+- 需要跨窗口 + 进程外控制器 → 三者都支持，语义一致；Tauri 的窗口由宿主创建，JS 不能自行开窗。
+- 需要 Rust 写窗口与业务、又想零 Python 运行时 → Tauri 宿主；控制器可以在 Rust 里，也可以仍用 Python/Node/Go/C# 进程外控制器。
+
+## 再加一个宿主 / 一种语言
+
+目录规则与步骤见框架仓库的 [`spec/adding-a-host.md`](https://github.com/AxonGUI/Axon/blob/main/spec/adding-a-host.md) 与 [`hosts/README.md`](https://github.com/AxonGUI/Axon/blob/main/hosts/README.md)：
+Python 适配在 `core-py/axon/hosts/<框架>/`，前端传输在 `core-js/lib/hosts/<框架>.ts`，原生宿主在 `hosts/<语言>/<框架>/`；新增语言控制器 SDK 要过 22+5 条一致性套件。
 
 ## 宿主能力表怎么防漂移
 
