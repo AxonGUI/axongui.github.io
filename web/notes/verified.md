@@ -692,3 +692,9 @@ Tauri（Rust）宿主的开窗冒烟同样在三处各通过一次（`SMOKE PASS
 - `__axonHostEnv` 在 setup 注入、并在 `on_page_load(Finished)` 再注入一次；`AXON_VERIFY` 钩子只挂在页面加载后。
 - 本机（xvfb + WebKitGTK）：`tauri-vue` 模板 `AXON_VERIFY=1` → `VERIFY PASS add=true`；宿主自带冒烟 → `SMOKE PASS`。
 - 其余读数不变：web 76/76、pywebview 74/0/0、multi 32/0、resilience 20/0、media 11/0。
+
+## 6.0.11：Tauri 开窗验收标志
+
+- Tauri 宿主在 `AXON_VERIFY=1` 时注入 `window.__AXON_VERIFY = true`（setup 与页面加载后各一次）；页面据此触发验收，不依赖打包器的 `import.meta.env`。
+- `tauri-angular` 模板 `frontendDist` 修正为 `../web/dist/browser`。
+- 本机（xvfb + WebKitGTK）：`tauri-vue`、`tauri-angular` 均 `VERIFY PASS add=true`。
