@@ -27,6 +27,7 @@ host.open_window("main", "http://127.0.0.1:5173", {"frameless": True})
 | 屏幕信息 | ✅ | ✅ | ❌ | `window.screens` |
 | 无边框窗口 | ❌ | ✅（整窗拖动） | ❌ | `window.frameless` |
 | `axon://` + Range | ✅ | ❌ | ❌ | `scheme.range` |
+| 资产（图片/文件直出） | ✅ 自定义协议 | ✅ 本机 HTTP（127.0.0.1 临时端口） | ❌ | `asset` |
 | 渲染进程崩溃事件 | ✅ | ❌ | ❌ | `renderCrash` |
 | 大字符串压缩 | ✅ | ✅ | ✅ | `codec` |
 | 托盘 | ❌ | ❌ | ⚠ 创建成功才声明 | `tray` |
