@@ -685,3 +685,10 @@ Tauri（Rust）宿主的开窗冒烟同样在三处各通过一次（`SMOKE PASS
 - PyWebviewHost 补齐按类注册的控制器（`auto_register` + `controllerDict` 合并），分派找不到时回退内核注册表。
 - Tauri 宿主 `AXON_VERIFY=1` 时调用页面 `window.__axonVerify()`，结论变成 `VERIFY PASS/FAIL` 与退出码；三套 tauri 模板的开窗验收走这条。
 - 多窗口 32 / 0、崩溃断线 20 / 0、媒体 11 / 0、caps 契约 4 / 0、Tauri invoke 冒烟 12 / 12。
+
+## 6.0.10：Tauri 宿主加载 Vite 应用
+
+- Tauri 宿主的窗口统一走 Tauri 自带 asset 协议（Windows `http://tauri.localhost`，其余 `tauri://localhost`）；此前按配置里的 `axon://` 打开时 WebKitGTK 不加载 ES module 脚本，页面白屏。
+- `__axonHostEnv` 在 setup 注入、并在 `on_page_load(Finished)` 再注入一次；`AXON_VERIFY` 钩子只挂在页面加载后。
+- 本机（xvfb + WebKitGTK）：`tauri-vue` 模板 `AXON_VERIFY=1` → `VERIFY PASS add=true`；宿主自带冒烟 → `SMOKE PASS`。
+- 其余读数不变：web 76/76、pywebview 74/0/0、multi 32/0、resilience 20/0、media 11/0。
