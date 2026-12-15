@@ -678,3 +678,10 @@ Tauri（Rust）宿主的开窗冒烟同样在三处各通过一次（`SMOKE PASS
 - 四个宿主的 caps 增 `codec`（经 `AxonEnv.caps` 读出）；`axon-gui` CLI 增 `serve-rust` 别名。
 - 读数：web 76 / 76、多窗口 32 / 32、conformance 单控制器 22 / 22 与多控制器 26 / 26、parity 24 / 24。
 
+## 6.0.9：资产可移植与 PyWebview 宿主补齐
+
+- `AxonAsset` 支持 URL 工厂与 `read(token)`；PyWebviewHost 用本机 HTTP 临时端口提供 `/__axon_asset/<token>/<name>`。`pyside6` 与 `pywebview` 的 caps 都声明 `asset`。
+- 验证台资产断言按 `caps.asset` 门控：Qt **76 / 76**、pywebview **74 / 0 / 0**（Linux 与 macOS WKWebView 各一份）。
+- PyWebviewHost 补齐按类注册的控制器（`auto_register` + `controllerDict` 合并），分派找不到时回退内核注册表。
+- Tauri 宿主 `AXON_VERIFY=1` 时调用页面 `window.__axonVerify()`，结论变成 `VERIFY PASS/FAIL` 与退出码；三套 tauri 模板的开窗验收走这条。
+- 多窗口 32 / 0、崩溃断线 20 / 0、媒体 11 / 0、caps 契约 4 / 0、Tauri invoke 冒烟 12 / 12。
