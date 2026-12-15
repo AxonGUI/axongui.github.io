@@ -348,3 +348,10 @@ Regression: `accept_skeleton.py` 26 / 26 (AxonOps's `bridge.ts` now awaits the c
 - PyWebviewHost now registers class-registered controllers (`auto_register` + `controllerDict`) and falls back to the kernel registry on dispatch misses.
 - The Tauri host calls `window.__axonVerify()` under `AXON_VERIFY=1` and turns the result into `VERIFY PASS/FAIL` plus an exit code; the three Tauri templates use it for their open-window checks.
 - Multi-window 32 / 0, resilience 20 / 0, media 11 / 0, caps contract 4 / 0, Tauri invoke smoke 12 / 12.
+
+## 6.0.10: Tauri host loading Vite apps
+
+- Tauri-host windows now use Tauri's own asset protocol (Windows `http://tauri.localhost`, elsewhere `tauri://localhost`). With the `axon://` URL from config, WebKitGTK did not load ES module scripts and the page stayed blank.
+- `__axonHostEnv` is injected in setup and again on `on_page_load(Finished)`; the `AXON_VERIFY` hook only runs after page load.
+- Locally (xvfb + WebKitGTK): `tauri-vue` template with `AXON_VERIFY=1` → `VERIFY PASS add=true`; host smoke → `SMOKE PASS`.
+- Other readings unchanged: web 76/76, pywebview 74/0/0, multi 32/0, resilience 20/0, media 11/0.
