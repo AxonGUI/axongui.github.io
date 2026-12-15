@@ -341,3 +341,10 @@ Regression: `accept_skeleton.py` 26 / 26 (AxonOps's `bridge.ts` now awaits the c
 - All four hosts now declare the `codec` cap (read via `AxonEnv.caps`); the `axon-gui` CLI gained a `serve-rust` alias.
 - Readings: web 76 / 76, multi-window 32 / 32, conformance 22 / 22 single and 26 / 26 multi, parity 24 / 24.
 
+## 6.0.9: portable assets and PyWebview host parity
+
+- `AxonAsset` gained a URL factory and `read(token)`; PyWebviewHost serves `/__axon_asset/<token>/<name>` from a loopback HTTP server on an ephemeral port. Both `pyside6` and `pywebview` declare `asset` in caps.
+- Asset assertions gate on `caps.asset`: Qt **76 / 76**, pywebview **74 / 0 / 0** (Linux and macOS WKWebView).
+- PyWebviewHost now registers class-registered controllers (`auto_register` + `controllerDict`) and falls back to the kernel registry on dispatch misses.
+- The Tauri host calls `window.__axonVerify()` under `AXON_VERIFY=1` and turns the result into `VERIFY PASS/FAIL` plus an exit code; the three Tauri templates use it for their open-window checks.
+- Multi-window 32 / 0, resilience 20 / 0, media 11 / 0, caps contract 4 / 0, Tauri invoke smoke 12 / 12.
