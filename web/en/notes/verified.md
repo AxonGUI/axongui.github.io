@@ -355,3 +355,9 @@ Regression: `accept_skeleton.py` 26 / 26 (AxonOps's `bridge.ts` now awaits the c
 - `__axonHostEnv` is injected in setup and again on `on_page_load(Finished)`; the `AXON_VERIFY` hook only runs after page load.
 - Locally (xvfb + WebKitGTK): `tauri-vue` template with `AXON_VERIFY=1` → `VERIFY PASS add=true`; host smoke → `SMOKE PASS`.
 - Other readings unchanged: web 76/76, pywebview 74/0/0, multi 32/0, resilience 20/0, media 11/0.
+
+## 6.0.11: Tauri verify flag
+
+- Under `AXON_VERIFY=1` the Tauri host injects `window.__AXON_VERIFY = true` (setup and after page load); pages trigger verification from it without depending on the bundler's `import.meta.env`.
+- The `tauri-angular` template's `frontendDist` is now `../web/dist/browser`.
+- Locally (xvfb + WebKitGTK): both `tauri-vue` and `tauri-angular` → `VERIFY PASS add=true`.
