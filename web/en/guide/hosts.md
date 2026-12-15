@@ -27,6 +27,7 @@ host.open_window("main", "http://127.0.0.1:5173", {"frameless": True})
 | Screen info | ✅ | ✅ | ❌ | `window.screens` |
 | Frameless window | ❌ | ✅ (whole-window drag) | ❌ | `window.frameless` |
 | `axon://` + Range | ✅ | ❌ | ❌ | `scheme.range` |
+| Assets (images/files) | ✅ custom scheme | ✅ loopback HTTP (ephemeral 127.0.0.1 port) | ❌ | `asset` |
 | Renderer crash event | ✅ | ❌ | ❌ | `renderCrash` |
 | Large-string codec | ✅ | ✅ | ✅ | `codec` |
 | Tray | ❌ | ❌ | ⚠ declared only when created | `tray` |
