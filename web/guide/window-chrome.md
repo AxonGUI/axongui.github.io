@@ -51,7 +51,7 @@ raise SystemExit(main())
 
 `AxonShellWindow` 就是 `AxonGUI` 的子类：去系统边框、设图标、初始尺寸按屏幕可用区域收 94% 并居中，另外注册一个 `Axon.Window` 控制器。
 
-`ShellWindow(host, web_name, url, …)` 是 0.5 起的宿主无关入口：只依赖宿主契约的壳原语（`window_control` / `window_state` / 宿主事件），把 `Pyside6Host()` 传进去即可；`AxonShellWindow` 是保留的 Qt 兼容入口（签名不变，0.5 起 `WindowBridge` 不再公开导出）。目前 Qt 宿主的壳原语齐全；pywebview 只有 `window.control` / `window.frameless` 子集。
+`ShellWindow(host, web_name, url, …)` 是 0.5 起的宿主无关入口：只依赖宿主契约的壳原语（`window_control` / `window_state` / 宿主事件），把 `Pyside6Host()` 传进去即可；`AxonShellWindow` 是保留的 Qt 兼容入口（签名不变，0.5 起 `WindowBridge` 不再公开导出）。目前 Qt 宿主与 pywebview（6.0.15 起）的壳原语都齐全：pywebview 有 `window_control` 的 24 种操作、`window_state` 与 `windowState` / `windowCloseRequested` / `windowClosed` 事件，`window.drag` / `window.menu` / `tray` 仍不声明（拖动走 `shell.js` 的 JS 兜底）。
 
 ## 网页侧：写你自己的标题栏
 

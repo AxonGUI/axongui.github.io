@@ -46,7 +46,7 @@ host.open_window("main", "http://127.0.0.1:5173", {"frameless": True})
 | Self-drawn titlebar drag regions | ✅ (Windows `WM_NCHITTEST`, 6.0.12) | ❌ | ❌ | `window.drag` |
 | Native menus | ✅ (`QMenu`; selection returns as a `windowMenu` event, 6.0.12) | ❌ | ❌ | `window.menu` |
 | Tray | ❌ | ❌ | ⚠ declared only when actually created | `tray` |
-| Window control / state | ✅ 27 operations | ✅ 5 operations | ✅ 9 operations | `window.control` |
+| Window control / state | ✅ 27 operations | ✅ 24 operations | ✅ 9 operations | `window.control` |
 | Screen info | ✅ (with work area) | ✅ | ✅ (when monitors exist) | `window.screens` |
 | `axon://` + Range | ✅ | ❌ | ✅ (6.0.13) | `scheme.range` |
 | Renderer crash event | ✅ | ❌ | ❌ | `renderCrash` |
@@ -58,7 +58,7 @@ host.open_window("main", "http://127.0.0.1:5173", {"frameless": True})
 | Host | Operations |
 | --- | --- |
 | Qt | `minimize` `maximize` `restore` `close` `toggle_maximize` `toggle_fullscreen` `fullscreen` `flash` `set_opacity` `always_on_top` `skip_taskbar` `set_title` `set_min_size` `set_max_size` `set_resizable` `show` `hide` `activate` `center` `set_bounds` `move_to` `resize_to` `move_by` `close_guard` `confirm_close` `begin_system_move` `system_menu` |
-| pywebview | `minimize` `maximize` `restore` `fullscreen` `close` |
+| pywebview | `minimize` `maximize` `restore` `toggle_maximize` `fullscreen` `toggle_fullscreen` `close` `close_guard` `confirm_close` `always_on_top` `set_title` `show` `hide` `move_to` `resize_to` `move_by` `set_bounds` `center` `activate` `set_min_size` `set_resizable` `set_opacity` `begin_system_move` `system_menu` |
 | Tauri 2 | `close` `minimize` `maximize` `unmaximize` `fullscreen` `unfullscreen` `focus` `hide` `show` |
 
 ## `window_state` fields and `null`
@@ -73,8 +73,8 @@ All three hosts return the same field set:
 | --- | --- | --- | --- |
 | Geometry `x` `y` `width` `height`, `alwaysOnTop` | ✅ | ✅ | ✅ |
 | `resizable` | ✅ | ✅ | ✅ |
-| `minimized` `maximized` `fullscreen` | ✅ | ⚠ events only; reads back `null` | ✅ |
-| `visible` `focused` | ✅ | `null` (no such attribute) | ✅ |
+| `minimized` `maximized` `fullscreen` | ✅ | ✅ (read back on GTK; tracked by events + control ops elsewhere) | ✅ |
+| `visible` `focused` | ✅ | `visible` ✅, `focused` `null` (no such attribute) | ✅ |
 
 ```python
 state = host.window_state("main")
@@ -94,8 +94,8 @@ Python-side `AxonEvent` events dispatched by the host:
 | --- | --- | --- | --- | --- |
 | `loadFailed` | ✅ | ✅ (preflight failure) | ✅ (6.0.13) | page failed to load; `{webName, url}` |
 | `windowClosed` | ✅ | ✅ | ❌ | window closed |
-| `windowCloseRequested` | ✅ | ❌ | ❌ | user clicked close while a close guard is registered (`close_guard`) |
-| `windowState` | ✅ | ❌ | ❌ | window state changed (coalesced at 60 ms) |
+| `windowCloseRequested` | ✅ | ✅ (6.0.15) | ❌ | user clicked close while a close guard is registered (`close_guard`) |
+| `windowState` | ✅ | ✅ (6.0.15) | ❌ | window state changed (coalesced at 60 ms) |
 | `windowMenu` | ✅ | ❌ | ❌ | native menu item chosen (`{requestId, id}`) |
 | `renderProcessCrashed` | ✅ | ❌ | ❌ | renderer process crashed (cap `renderCrash`) |
 
@@ -133,6 +133,8 @@ if (!caps.includes("window.frameless")) {
 
 These capabilities have no real implementation in the framework, so none are declared: `devtools` is absent from every caps set, and `sync` was removed from the Qt host (webview IPC is Promise-based). `window.frameless` / `window.drag` / `window.menu` came back to the Qt host in 6.0.12 once all three prerequisites held (consumer: AxonShell 0.5 `ShellWindow`; ADR; assertions `host/frameless-window`, `shell/drag-regions`, `shell/menu-event` … in the multi-window harness). The tray (`tray`) is implemented by the Tauri host and declared only when actually created; Qt / pywebview do not implement or declare it. These capabilities are optional extensions, not core semantics: adding one back requires a real consumer, an ADR, and a conformance assertion. The extension route (and what each host would need) lives in the framework design doc, not in the user-facing API contract.
 
+Since 6.0.15 the pywebview host also has the shell primitives: `window_control` with 24 operations (`flash` / `skip_taskbar` / `set_max_size` still raise `AxonCapabilityError`; `begin_system_move` / `system_menu` return `False` so the shell falls back to JS dragging), the 11-field `window_state`, the `windowState` / `windowCloseRequested` / `windowClosed` events, and a working close guard (`close_guard` / `confirm_close`). `window.drag` / `window.menu` / `tray` are still not declared. `ShellWindow` works on pywebview directly — `AxonShell`'s `tests/verify_pywebview.py` runs 29 assertions on real WebKitGTK.
+
 ## Tauri (Rust host, experimental)
 
 `hosts/rust/tauri` (framework repo) is a minimal Tauri 2 + Rust host: the window comes from Tauri (WebKitGTK / WebView2 / WKWebView), controllers are written in Rust with `#[axon::controller]` from `sdk/rust`, and the front end uses `TauriTransport`.
@@ -154,7 +156,7 @@ Platforms: the window smoke runs in CI on Linux (WebKitGTK), Windows (WebView2) 
 ## Choosing a host
 
 - Custom scheme resources, crash diagnostics → Qt.
-- Small footprint and fast start, no Qt dependency → pywebview; frameless windows with whole-window drag work there.
+- Small footprint and fast start, no Qt dependency → pywebview; frameless windows, window control/state, the close guard and the `windowState` / `windowCloseRequested` events are complete since 6.0.15; whole-window dragging uses the shell's JS fallback (there is no `window.drag` cap).
 - Cross-window calls and out-of-process controllers → all three, with identical semantics; Tauri's windows are created by the host, JS cannot open them on its own.
 - Rust for the window and the business logic, with zero Python runtime → Tauri host; controllers can be in Rust or still in Python / Node / Go / C# out of process.
 

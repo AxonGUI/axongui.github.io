@@ -1,3 +1,13 @@
+## pywebview 宿主壳原语不全 / 关窗后进程不退出（6.0.14 及以下）
+
+**症状**：在 pywebview 宿主上用 `ShellWindow`：窗口不能最大化/还原（`window_control` 只认 5 种操作），`host.window_state(name)` 的 `minimized` / `maximized` / `fullscreen` 恒为 `null`，没有 `windowState` / `windowCloseRequested` 事件、关闭守卫不生效；或者在 pywebview 宿主上关闭窗口后进程挂住不退出。
+
+**根因**：6.0.14 及以下 pywebview 宿主只声明了 `window.control` 的 5 种操作，`window_state` 没接事件跟踪与 GTK 读回，也没有 `windowState` / `windowCloseRequested` 事件。另外 pywebview 的 `js_bridge_call` 线程在 api 回调返回后还要调 `window.evaluate_js` 回包；GTK 销毁窗口后这次调用永不返回 → 进程不退出。
+
+**修法**：升到 `axon-gui>=6.0.15`（npm `^2.0.15`）。pywebview 宿主 `window_control` 有 24 种操作（`flash` / `skip_taskbar` / `set_max_size` 仍抛 `AxonCapabilityError`；`begin_system_move` / `system_menu` 返回 `False` 走壳的 JS 兜底），`window_state` 11 字段同形（GTK 读回 `minimized` / `maximized` / `fullscreen`，`focused` 仍是 `null`），补齐 `windowState` / `windowCloseRequested` / `windowClosed` 与关闭守卫；关闭序列等前端 api Promise settle 后再 `window.destroy()`。
+
+**自查**：`Axon.caps` 里 `window.control` 在；`AxonShell/tests/verify_pywebview.py` 29 条全绿；`host.on("windowState", cb)` 在最大化/还原/移动后触发；`window.drag` / `window.menu` / `tray` 仍不在 caps 里。
+
 ## 宿主能力矩阵的旧说法（6.0.13 及以下）
 
 **症状**：按文档写 `window_state` 的字段判断时对不上：读 `state.on_top` 在 Qt 上永远是 `undefined`（pywebview / Tauri 能读到）；`state.resizable` 只在 Qt 有；`state.exists` 只在 pywebview 有；拿 `state["minimized"] === false` 当「没最小化」——在 pywebview 上它是 `null`（该宿主不报告）。或者 `Axon.caps` 里出现 `window.state`（Tauri）却找不到这个能力的定义，文档里 `window.tray` 与 `tray` 混用。

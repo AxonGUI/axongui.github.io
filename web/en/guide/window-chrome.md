@@ -51,7 +51,7 @@ raise SystemExit(main())
 
 `AxonShellWindow` is an `AxonGUI` subclass: frameless, themed icon, initial size clamped to 94% of the available screen and centred, plus a registered `Axon.Window` controller.
 
-`ShellWindow(host, web_name, url, …)` (0.5) is the host-agnostic entry: it depends only on the host contract's shell primitives (`window_control` / `window_state` / host events) — pass `Pyside6Host()`. `AxonShellWindow` stays as the Qt compatibility entry (same signature; since 0.5 `WindowBridge` is no longer exported). The Qt host has the full shell primitives today; pywebview has the `window.control` / `window.frameless` subset.
+`ShellWindow(host, web_name, url, …)` (0.5) is the host-agnostic entry: it depends only on the host contract's shell primitives (`window_control` / `window_state` / host events) — pass `Pyside6Host()`. `AxonShellWindow` stays as the Qt compatibility entry (same signature; since 0.5 `WindowBridge` is no longer exported). Both the Qt host and pywebview (since 6.0.15) now have the full shell primitives: pywebview has 24 `window_control` operations, `window_state` and the `windowState` / `windowCloseRequested` / `windowClosed` events; `window.drag` / `window.menu` / `tray` are still not declared (dragging uses the `shell.js` JS fallback).
 
 ## Page side: write your own title bar
 

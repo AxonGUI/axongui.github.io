@@ -1,3 +1,13 @@
+## Incomplete shell primitives on the pywebview host / process hangs after close (6.0.14 and earlier)
+
+**Symptom**: using `ShellWindow` on the pywebview host, windows cannot maximize/restore (`window_control` only accepts 5 operations), `host.window_state(name)` always returns `null` for `minimized` / `maximized` / `fullscreen`, there is no `windowState` / `windowCloseRequested` event and the close guard does not work; or the process hangs after closing a window on the pywebview host.
+
+**Root cause**: on 6.0.14 and earlier the pywebview host only declared 5 `window.control` operations, `window_state` had no event tracking or GTK read-back, and there were no `windowState` / `windowCloseRequested` events. Also pywebview's `js_bridge_call` thread calls `window.evaluate_js` to send the reply after the api callback returns; after GTK destroys the window that call never returns → the process does not exit.
+
+**Fix**: upgrade to `axon-gui>=6.0.15` (npm `^2.0.15`). The pywebview host has 24 `window_control` operations (`flash` / `skip_taskbar` / `set_max_size` still raise `AxonCapabilityError`; `begin_system_move` / `system_menu` return `False` so the shell falls back to JS dragging), the same 11-field `window_state` (GTK reads back `minimized` / `maximized` / `fullscreen`; `focused` is still `null`), the `windowState` / `windowCloseRequested` / `windowClosed` events and a working close guard; the close sequence waits for the front-end api Promise to settle before `window.destroy()`.
+
+**Self-check**: `window.control` is in `Axon.caps`; `AxonShell/tests/verify_pywebview.py` passes all 29 checks; `host.on("windowState", cb)` fires after maximize/restore/move; `window.drag` / `window.menu` / `tray` are still absent from caps.
+
 ## Older descriptions of the host capability matrix (6.0.13 and earlier)
 
 **Symptom**: judging by `window_state` fields doesn't line up: reading `state.on_top` is always `undefined` on Qt (pywebview / Tauri return it); `state.resizable` exists only on Qt; `state.exists` only on pywebview; treating `state["minimized"] === false` as "not minimized" — on pywebview it is `null` (that host does not report it). Or `window.state` shows up in `Axon.caps` (Tauri) with no capability entry defining it, and docs mix `window.tray` with `tray`.
