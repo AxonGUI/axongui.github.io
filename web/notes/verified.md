@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine 运行时依赖
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-当前结果：**76 / 76 通过，失败 0**（本机 Linux、`axon-gui` 6.0.7，`2026-12-14`；同一批次多窗口 **32 / 32**、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11、caps 契约 4 / 4、pywebview 宿主 13 / 13）。6.0.7 这一档没有改断言（只改了宿主适配的目录），少掉的两条多窗口断言是被裁剪的 `set_drag_regions`（5.8.17 起不再声明）。5.8.8 新增的 7 条是进程外控制器（`remote/*`）；比 49 条那档多的 14 条是编解码对齐、它补的两个真 bug、两把防漂的锁、一条盯协议形状的矩阵，以及 5.8.7 新增的两条协议版本断言（见下面「编解码对齐与协议形状」一节）；5.8.6 这一批多出 2 条（未知方法/未知属性，盯 reject 文案）与多窗口的 3 条（盯「加载失败要看得见」）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
+当前结果：**76 / 76 通过，失败 0**（本机 Linux、`axon-gui` 6.0.12，`2026-12-16`；同一批次多窗口 **37 / 37**、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11、caps 契约 4 / 4、pywebview 宿主 15 / 15；`axon-shell` 壳自检 24 条）。6.0.12 这一档在多窗口套件加 5 条（Qt 壳原语：无边框窗口、拖动区、原生菜单事件、关闭守卫与放行）并给宿主冒烟加 2 条，其余计数不变。6.0.7 这一档没有改断言（只改了宿主适配的目录），少掉的两条多窗口断言是被裁剪的 `set_drag_regions`（5.8.17 起不再声明）。5.8.8 新增的 7 条是进程外控制器（`remote/*`）；比 49 条那档多的 14 条是编解码对齐、它补的两个真 bug、两把防漂的锁、一条盯协议形状的矩阵，以及 5.8.7 新增的两条协议版本断言（见下面「编解码对齐与协议形状」一节）；5.8.6 这一批多出 2 条（未知方法/未知属性，盯 reject 文案）与多窗口的 3 条（盯「加载失败要看得见」）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
 
 ## JavaScript → Python
 
@@ -639,7 +639,7 @@ macOS 之前是零读数。现在 `macos.yml` 在 GitHub 的两台原生 runner 
 
 | 断言 | 结果 | 怎么测的 |
 | --- | --- | --- |
-| Qt caps 恰好 6 项，不含 tray／drag／devtools／frameless | 1 / 1 | 验证台 `caps/honest`（真 QtHost） |
+| Qt caps 恰好 10 项（含 `window.frameless`／`window.drag`／`window.menu`；不含 tray／devtools） | 1 / 1 | 验证台 `caps/honest`（真 QtHost） |
 | pywebview 的 caps 由宿主回传（不再恒空） | 15 / 15 | CI「pywebview 宿主（真实 WebKitGTK 端到端）」冒烟页 `caps_frameless` |
 | `frameless` 透传进 `create_window` | 同上 | 同上 |
 | `window_state` 含几何与焦点、`screens()` 非空 | 同上 | 同上 |
@@ -698,3 +698,10 @@ Tauri（Rust）宿主的开窗冒烟同样在三处各通过一次（`SMOKE PASS
 - Tauri 宿主在 `AXON_VERIFY=1` 时注入 `window.__AXON_VERIFY = true`（setup 与页面加载后各一次）；页面据此触发验收，不依赖打包器的 `import.meta.env`。
 - `tauri-angular` 模板 `frontendDist` 修正为 `../web/dist/browser`。
 - 本机（xvfb + WebKitGTK）：`tauri-vue`、`tauri-angular` 均 `VERIFY PASS add=true`。
+
+## 6.0.12：窗口壳原语（Qt）与 axon-shell 0.5
+
+- Qt 宿主补齐壳原语：`AxonGUIOptions.frameless`（无边框窗口）、`set_drag_regions`（Windows `WM_NCHITTEST` → `HTCAPTION`）、原生菜单 `popup_menu` / `close_menu` / `system_menu`，`window_control` 扩到 27 种操作，`window_state` 补 `alwaysOnTop` / `resizable`，`screens()` 补工作区。caps 新增 `window.frameless`、`window.drag`、`window.menu`（pywebview 仍只有 `window.frameless`）。
+- 宿主事件 `windowState` / `windowCloseRequested` / `windowMenu` / `windowClosed`。
+- `axon-shell` 0.5.0：`ShellWindow(host, …)` 宿主无关壳；`AxonShellWindow` 保留 Qt 兼容入口；`WindowBridge` 退出公开面（旧导入给 DeprecationWarning）。
+- 读数（Linux offscreen，`axon-gui` 6.0.12，2026-12-16）：web **76 / 76**、多窗口 **37 / 37**（新增 `host/frameless-window`、`shell/drag-regions`、`shell/menu-event`、`shell/close-guard`、`shell/close-confirm`）、崩溃断线 20 / 20、媒体 11 / 11、caps 契约 4 / 4、pywebview 宿主 15 / 15；`axon-shell` `tests/verify.py` 24 条（含 `hostwindow/state`、`hostwindow/maximize`、`hostwindow/close`）。

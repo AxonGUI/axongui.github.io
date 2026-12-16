@@ -247,6 +247,8 @@ and pywebview's `window_state` returned just `{exists}`. Apps gating on caps wer
 Since 5.8.17: unimplemented capabilities are not declared; `set_drag_regions` is gone from the host
 contract; pywebview gained `frameless` / full `window_state` / `screens`. Gate on `Axon.caps`, never guess by host.
 
+Since 6.0.12 the Qt host really implements `window.frameless` / `window.drag` / `window.menu` (consumer: AxonShell 0.5), so they are back in its caps; `window.tray` / `devtools` are still unimplemented and undeclared.
+
 ## `await Axon.controller` throws `Property then of Controller … not found`
 
 **Symptom**: `const calc = await Axon.Calc;` throws `Property then of Controller Calc of Web … not found`, or the

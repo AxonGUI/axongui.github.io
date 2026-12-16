@@ -23,9 +23,11 @@ host.open_window("main", "http://127.0.0.1:5173", {"frameless": True})
 | Capability | Qt | pywebview | Tauri 2 | How the front end checks |
 | --- | --- | --- | --- | --- |
 | Multiple windows | ✅ | ✅ | ⚠ host-created only | `window.multi` |
-| Window control / state | ✅ 9 operations | ✅ 5 (minimize/maximize/restore/fullscreen/close); state includes geometry and focus | ✅ 9 operations + state | `window.control` |
-| Screen info | ✅ | ✅ | ❌ | `window.screens` |
-| Frameless window | ❌ | ✅ (whole-window drag) | ❌ | `window.frameless` |
+| Window control / state | ✅ 27 operations; state includes `alwaysOnTop` / `resizable` | ✅ 5 (minimize/maximize/restore/fullscreen/close); state includes geometry and focus | ✅ 9 operations + state | `window.control` |
+| Screen info | ✅ (with work area) | ✅ | ❌ | `window.screens` |
+| Frameless window | ✅ (`AxonGUIOptions.frameless`, 6.0.12) | ✅ (whole-window drag) | ❌ | `window.frameless` |
+| Self-drawn titlebar drag regions | ✅ (Windows `WM_NCHITTEST`, 6.0.12) | ❌ | ❌ | `window.drag` |
+| Native menus | ✅ (`QMenu`; selection returns as a `windowMenu` event, 6.0.12) | ❌ | ❌ | `window.menu` |
 | `axon://` + Range | ✅ | ❌ | ❌ | `scheme.range` |
 | Assets (images/files) | ✅ custom scheme | ✅ loopback HTTP (ephemeral 127.0.0.1 port) | ❌ | `asset` |
 | Renderer crash event | ✅ | ❌ | ❌ | `renderCrash` |
@@ -47,11 +49,9 @@ if (!caps.includes("window.frameless")) {
 
 `Axon.caps` is an empty array before the channel connects; read it after `AxonInit()`, not during first paint.
 
-## Why no tray / devtools / drag regions
+## Why no sync / tray / devtools
 
-None of these have a real implementation in the framework, so none are declared: `window.tray`, `devtools` and `window.drag` are absent from every caps set, and `set_drag_regions` is gone from the host contract. They are optional extensions, not core semantics: a cap comes back only when there is a real consumer,
-an ADR, and a conformance assertion. The extension route (and what each host would need) lives in the
-framework design doc, not in the user-facing API contract.
+None of these have a real implementation in the framework, so none are declared: `window.tray` and `devtools` are absent from every caps set (and `sync` was removed from the Qt host — webview IPC is Promise-based). `window.frameless` / `window.drag` / `window.menu` came back to the Qt host in 6.0.12 once all three prerequisites held (consumer: AxonShell 0.5 `ShellWindow`; ADR; assertions `host/frameless-window`, `shell/drag-regions`, `shell/menu-event` … in the multi-window harness). A cap comes back only with a real consumer, an ADR, and a conformance assertion. The extension route (and what each host would need) lives in the framework design doc, not in the user-facing API contract.
 
 ## Diagnosing a failed load
 
@@ -76,7 +76,7 @@ raises no event in pywebview — that one you have to read from the page.
 
 ## Keeping the capability table honest
 
-The table is written down twice: this page and the two host constants (`QT_CAPS` / `_PYWEBVIEW_CAPS`). A contract test in the framework repo pins them together:
+The table is written down twice: this page and the two host constants (`PYSIDE6_CAPS` / `_PYWEBVIEW_CAPS`). A contract test in the framework repo pins them together:
 
 ```bash
 cd core-py && uv run python tests/run_host_caps_tests.py

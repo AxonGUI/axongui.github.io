@@ -451,6 +451,8 @@ pywebview 的 `window_state` 只回 `{exists}`。应用据此写「有就启用�
 5.8.17 起：未实现的能力不声明；`set_drag_regions` 从宿主契约删除；pywebview 补上
 `frameless`／完整 `window_state`／`screens`。判断「能不能用」只看 `Axon.caps`，不要再按宿主猜。
 
+6.0.12 起 Qt 的 `window.frameless`／`window.drag`／`window.menu` 有了真实实现（消费方 AxonShell 0.5），重新出现在 caps 里；`window.tray`／`devtools` 仍无实现、不声明。
+
 ## `await Axon.控制器` 报 `Property then of Controller … not found`
 
 **症状**：`const calc = await Axon.Calc;` 抛 `Property then of Controller Calc of Web … not found`，或者 Promise 永远不 settle（取决于调用形态）。5.8.3 之前必现。
