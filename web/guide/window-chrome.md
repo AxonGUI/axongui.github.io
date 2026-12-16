@@ -14,7 +14,7 @@ Axon 默认用系统原生窗口：标题栏、最小化/最大化/关闭都是�
 
 ```bash
 pip install axon-gui      # 框架本体
-pip install axon-shell    # 可选：外观层（会自动带上 axon-gui>=5.3.4）
+pip install axon-shell    # 可选：外观层（会自动带上 axon-gui>=6.0.12）
 ```
 
 装完 `python -c "import axon, axon_shell"` 不报错就对了。
@@ -50,6 +50,8 @@ raise SystemExit(main())
 ```
 
 `AxonShellWindow` 就是 `AxonGUI` 的子类：去系统边框、设图标、初始尺寸按屏幕可用区域收 94% 并居中，另外注册一个 `Axon.Window` 控制器。
+
+`ShellWindow(host, web_name, url, …)` 是 0.5 起的宿主无关入口：只依赖宿主契约的壳原语（`window_control` / `window_state` / 宿主事件），把 `Pyside6Host()` 传进去即可；`AxonShellWindow` 是保留的 Qt 兼容入口（签名不变，0.5 起 `WindowBridge` 不再公开导出）。目前 Qt 宿主的壳原语齐全；pywebview 只有 `window.control` / `window.frameless` 子集。
 
 ## 网页侧：写你自己的标题栏
 
@@ -92,7 +94,8 @@ print(assets_dir())   # .../axon_shell/assets
 
 | 名字 | 说明 |
 | --- | --- |
-| `AxonShellWindow(...)` | 无边框窗口 + `Axon.Window` 控制器 + 图标 + 不超出屏幕的初始尺寸 |
+| `AxonShellWindow(...)` | 无边框窗口 + `Axon.Window` 控制器 + 图标 + 不超出屏幕的初始尺寸（Qt 兼容入口） |
+| `ShellWindow(host, ...)` | 宿主无关窗口壳（0.5）：只依赖 `host` 的壳原语，同样注册 `Axon.Window` |
 | `Axon.Window` | 窗口按钮（`minimize` `maximize` `restore` `toggleMaximize` `toggleFullScreen` `close`）、显隐（`show` `hide` `activate` `isVisible` `flash`）、外观（`setTitle` `setAlwaysOnTop` `setOpacity` `setSkipTaskbar`）、尺寸（`setMinimumSize` `setMaximumSize` `setResizable` `resizeTo`）、位置（`moveTo` `moveBy` `setBounds` `center` `beginSystemMove`）、查询（`state` `frame` `isMaximized` `platform`）、屏幕（`screens` `currentScreen`）、菜单（`popupMenu` `closeMenu` `systemMenu`）、拖动区（`setDragRegions`） |
 | `window:state` 事件 | 位置 / 尺寸 / 最大化 / 全屏 / 焦点变化（60ms 合并），字段含 `visible focused alwaysOnTop resizable` |
 | `window:closerequest` 事件 | 页面注册了 `onCloseRequest()` 时，用户点关闭先发这个，等 `confirmClose()` 才真的关 |

@@ -14,7 +14,7 @@ Both packages are on PyPI:
 
 ```bash
 pip install axon-gui      # the framework
-pip install axon-shell    # optional: the chrome layer (pulls axon-gui>=5.3.4)
+pip install axon-shell    # optional: the chrome layer (pulls axon-gui>=6.0.12)
 ```
 
 If `python -c "import axon, axon_shell"` works, you are done.
@@ -50,6 +50,8 @@ raise SystemExit(main())
 ```
 
 `AxonShellWindow` is an `AxonGUI` subclass: frameless, themed icon, initial size clamped to 94% of the available screen and centred, plus a registered `Axon.Window` controller.
+
+`ShellWindow(host, web_name, url, …)` (0.5) is the host-agnostic entry: it depends only on the host contract's shell primitives (`window_control` / `window_state` / host events) — pass `Pyside6Host()`. `AxonShellWindow` stays as the Qt compatibility entry (same signature; since 0.5 `WindowBridge` is no longer exported). The Qt host has the full shell primitives today; pywebview has the `window.control` / `window.frameless` subset.
 
 ## Page side: write your own title bar
 
@@ -92,7 +94,8 @@ Buttons, inputs and links inside `data-axon-drag` are automatically excluded fro
 
 | Name | What it does |
 | --- | --- |
-| `AxonShellWindow(...)` | frameless window + `Axon.Window` controller + icon + initial size that fits the screen |
+| `AxonShellWindow(...)` | frameless window + `Axon.Window` controller + icon + initial size that fits the screen (Qt compatibility entry) |
+| `ShellWindow(host, ...)` | host-agnostic window shell (0.5): only the `host` shell primitives, registers `Axon.Window` the same way |
 | `Axon.Window` | `minimize` `maximize` `restore` `toggleMaximize` `toggleFullScreen` `close` `setAlwaysOnTop` `setTitle` `setDragRegions` `beginSystemMove` `moveTo` `resizeTo` `moveBy` `frame` `state` `platform` `popupMenu` `closeMenu` |
 | `window:closerequest` event | Emitted before closing when `onCloseRequest()` is registered; call `confirmClose()` to proceed |
 | `window:state` event | maximized / fullscreen / geometry changed (coalesced at 60 ms) |

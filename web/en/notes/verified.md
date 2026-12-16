@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine runtime dependency
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-Current result: **76 / 76** assertions pass, together with **32 / 32** multi-window, **20 / 20** crash-recovery / channel-loss, **4 / 4** caps-contract and **13 / 13** pywebview-host checks (`axon-gui` 6.0.7, 2026-12-14). The 6.0.7 tier adds no assertions (it only moves the host adapters); the two missing multi-window checks are the trimmed `set_drag_regions` (no longer declared since 5.8.17). Three of the multi-window checks are new in 5.8.6 and guard that a failed load is visible. The fourteen added since the 49-check run are the codec-parity checks, the two bugs they caught, two drift guards, one matrix that guards the protocol shape, and the two protocol-version checks added in 5.8.7 (see "Codec parity and protocol shape" below). macOS (arm64 and x86_64 runners) runs all of them too — see the macOS section at the bottom. (The tables below are the original 37-check snapshot kept for history.)
+Current result: **76 / 76** assertions pass, together with **37 / 37** multi-window, **20 / 20** crash-recovery / channel-loss, **4 / 4** caps-contract and **15 / 15** pywebview-host checks (`axon-gui` 6.0.12, 2026-12-16); `axon-shell` self-verify 24 checks. The 6.0.12 tier adds 5 multi-window checks (Qt shell primitives: frameless window, drag regions, native menu events, close guard and confirm) and 2 host-smoke checks; other counts are unchanged. The 6.0.7 tier adds no assertions (it only moves the host adapters); the two missing multi-window checks are the trimmed `set_drag_regions` (no longer declared since 5.8.17). Three of the multi-window checks are new in 5.8.6 and guard that a failed load is visible. The fourteen added since the 49-check run are the codec-parity checks, the two bugs they caught, two drift guards, one matrix that guards the protocol shape, and the two protocol-version checks added in 5.8.7 (see "Codec parity and protocol shape" below). macOS (arm64 and x86_64 runners) runs all of them too — see the macOS section at the bottom. (The tables below are the original 37-check snapshot kept for history.)
 
 ## JavaScript → Python
 
@@ -300,7 +300,7 @@ apps gating on caps were getting an empty promise.
 
 | Assertion | Result | How |
 | --- | --- | --- |
-| Qt caps are exactly 6, with no tray/drag/devtools/frameless | 1 / 1 | bed `caps/honest` (real QtHost) |
+| Qt caps are exactly 10 (incl. `window.frameless` / `window.drag` / `window.menu`; no tray / devtools) | 1 / 1 | bed `caps/honest` (real QtHost) |
 | pywebview caps come back from the host (no longer empty) | 15 / 15 | CI "pywebview host (real WebKitGTK e2e)" smoke, `caps_frameless` |
 | `frameless` reaches `create_window` | same | same |
 | `window_state` carries geometry/focus, `screens()` is non-empty | same | same |
@@ -361,3 +361,10 @@ Regression: `accept_skeleton.py` 26 / 26 (AxonOps's `bridge.ts` now awaits the c
 - Under `AXON_VERIFY=1` the Tauri host injects `window.__AXON_VERIFY = true` (setup and after page load); pages trigger verification from it without depending on the bundler's `import.meta.env`.
 - The `tauri-angular` template's `frontendDist` is now `../web/dist/browser`.
 - Locally (xvfb + WebKitGTK): both `tauri-vue` and `tauri-angular` → `VERIFY PASS add=true`.
+
+## 6.0.12: window shell primitives (Qt) and axon-shell 0.5
+
+- Qt host shell primitives: `AxonGUIOptions.frameless` (frameless window), `set_drag_regions` (Windows `WM_NCHITTEST` → `HTCAPTION`), native menus via `popup_menu` / `close_menu` / `system_menu`, `window_control` extended to 27 ops, `window_state` gained `alwaysOnTop` / `resizable`, `screens()` gained work areas. New caps: `window.frameless`, `window.drag`, `window.menu` (pywebview still has only `window.frameless`).
+- Host events `windowState` / `windowCloseRequested` / `windowMenu` / `windowClosed`.
+- `axon-shell` 0.5.0: host-agnostic `ShellWindow(host, …)`; `AxonShellWindow` stays as the Qt compatibility entry; `WindowBridge` leaves the public surface (old import emits a DeprecationWarning).
+- Readings (Linux offscreen, `axon-gui` 6.0.12, 2026-12-16): web **76 / 76**, multi-window **37 / 37** (new: `host/frameless-window`, `shell/drag-regions`, `shell/menu-event`, `shell/close-guard`, `shell/close-confirm`), resilience 20 / 20, media 11 / 11, caps contract 4 / 4, pywebview host 15 / 15; `axon-shell` `tests/verify.py` 24 checks (incl. `hostwindow/state`, `hostwindow/maximize`, `hostwindow/close`).

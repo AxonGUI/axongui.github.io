@@ -23,9 +23,11 @@ host.open_window("main", "http://127.0.0.1:5173", {"frameless": True})
 | 能力 | Qt | pywebview | Tauri 2 | 前端怎么判断 |
 | --- | --- | --- | --- | --- |
 | 多窗口 | ✅ | ✅ | ⚠ 只能宿主创建 | `window.multi` |
-| 窗口控制 / 状态 | ✅ 9 种操作 | ✅ 5 种（最小化/最大化/还原/全屏/关闭），状态含几何与焦点 | ✅ 9 种操作 + 状态 | `window.control` |
-| 屏幕信息 | ✅ | ✅ | ❌ | `window.screens` |
-| 无边框窗口 | ❌ | ✅（整窗拖动） | ❌ | `window.frameless` |
+| 窗口控制 / 状态 | ✅ 27 种操作，状态含 `alwaysOnTop` / `resizable` | ✅ 5 种（最小化/最大化/还原/全屏/关闭），状态含几何与焦点 | ✅ 9 种操作 + 状态 | `window.control` |
+| 屏幕信息 | ✅（含工作区） | ✅ | ❌ | `window.screens` |
+| 无边框窗口 | ✅（`AxonGUIOptions.frameless`，6.0.12） | ✅（整窗拖动） | ❌ | `window.frameless` |
+| 自绘标题栏拖动区 | ✅（Windows `WM_NCHITTEST`，6.0.12） | ❌ | ❌ | `window.drag` |
+| 原生菜单 | ✅（`QMenu`，选中项以 `windowMenu` 事件回传，6.0.12） | ❌ | ❌ | `window.menu` |
 | `axon://` + Range | ✅ | ❌ | ❌ | `scheme.range` |
 | 资产（图片/文件直出） | ✅ 自定义协议 | ✅ 本机 HTTP（127.0.0.1 临时端口） | ❌ | `asset` |
 | 渲染进程崩溃事件 | ✅ | ❌ | ❌ | `renderCrash` |
@@ -59,14 +61,14 @@ if (!caps.includes("window.frameless")) {
 
 `Axon.caps` 在通道连上之前是空数组，所以首帧不要依赖它做布局决策；在 `AxonInit()` 之后读。
 
-## 为什么没有同步调用 / 托盘 / 开发者工具 / 区域拖拽
+## 为什么没有同步调用 / 托盘 / 开发者工具
 
 这些在框架里都没有真实实现，因此不声明。**同步调用**：WebView 的前端→宿主 IPC 只能是 Promise，主线程不能阻塞；宿主→前端是异步的 `js::call`。要宣称 `sync` 必须先有真实的阻塞通道（例如 `BlockingQueuedConnection`）与对应断言——之前 Qt 声明过它，现已删除。
 
-其余三项同理：`window.tray`、`devtools`、`window.drag` 都不在 caps 中，宿主契约里的 `set_drag_regions` 也已删除。等有真实消费方时按 ADR 加回，而不是先写一个「声明了但调了没用」的 cap。
+`window.tray` 与 `devtools` 同样仍无实现、不在任何 caps 中。`window.frameless` / `window.drag` / `window.menu` 在 6.0.12 按「真实消费方 + ADR + 断言」三件齐备加回 Qt 宿主（消费方 AxonShell 0.5 的 `ShellWindow`，断言在多窗口验证台 `host/frameless-window`、`shell/drag-regions`、`shell/menu-event` 等）。
 
 这些能力是**可选的扩展**，不是核心语义：加回的前提是「真实消费方 + ADR + 一致性断言」三件齐备。
-托盘、开发者工具、区域拖拽的扩展路线与各宿主做法，记录在框架的设计文档里，不在用户可见的 API 合同里。
+托盘与开发者工具的扩展路线与各宿主做法，记录在框架的设计文档里，不在用户可见的 API 合同里。
 
 ## 加载失败怎么查
 
@@ -114,7 +116,7 @@ Python 适配在 `core-py/axon/hosts/<框架>/`，前端传输在 `core-js/lib/h
 
 ## 宿主能力表怎么防漂移
 
-能力表有两处会写：本页矩阵与两个宿主的常量（`QT_CAPS` / `_PYWEBVIEW_CAPS`）。框架仓库里有一条契约测试把两边钉在一起：
+能力表有两处会写：本页矩阵与两个宿主的常量（`PYSIDE6_CAPS` / `_PYWEBVIEW_CAPS`）。框架仓库里有一条契约测试把两边钉在一起：
 
 ```bash
 cd core-py && uv run python tests/run_host_caps_tests.py
