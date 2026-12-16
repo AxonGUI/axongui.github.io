@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine 运行时依赖
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-当前结果：**76 / 76 通过，失败 0**（本机 Linux、`axon-gui` 6.0.14，`2026-12-16`；同一批次多窗口 **37 / 37**、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11、caps 契约 4 / 4、pywebview 宿主 15 / 15、Tauri 宿主验证台 **53 / 53 零跳过**；`axon-shell` 壳自检 24 条）。6.0.14 这一档断言计数不变（`window/state_geometry` 改断言 `alwaysOnTop` / `resizable` 等 11 个字段、Tauri 期望集去掉 `window.state`；caps 契约与宿主冒烟加断言 `tray` 不在 Python 宿主 caps 里；`window_state` 三宿主同形）。6.0.13 这一档 Tauri 宿主验证台加 4 条（`window/screens`、`window/state_geometry`、`load/last_load`、`load/last_load_failed`），Python 宿主与前端断言计数不变。6.0.12 这一档在多窗口套件加 5 条（Qt 壳原语：无边框窗口、拖动区、原生菜单事件、关闭守卫与放行）并给宿主冒烟加 2 条，其余计数不变。6.0.7 这一档没有改断言（只改了宿主适配的目录），少掉的两条多窗口断言是被裁剪的 `set_drag_regions`（5.8.17 起不再声明）。5.8.8 新增的 7 条是进程外控制器（`remote/*`）；比 49 条那档多的 14 条是编解码对齐、它补的两个真 bug、两把防漂的锁、一条盯协议形状的矩阵，以及 5.8.7 新增的两条协议版本断言（见下面「编解码对齐与协议形状」一节）；5.8.6 这一批多出 2 条（未知方法/未知属性，盯 reject 文案）与多窗口的 3 条（盯「加载失败要看得见」）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
+当前结果：**76 / 76 通过，失败 0**（本机 Linux、`axon-gui` 6.0.15，`2026-12-16`；同一批次多窗口 **37 / 37**、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11、caps 契约 4 / 4、pywebview 宿主 18 / 18 与 pywebview 验证台 74 / 74（2 条 Qt 专属的 `py/magic_gui*` 不适用）、pywebview 冒烟 15 / 15、Tauri 宿主验证台 **53 / 53 零跳过**；`axon-shell` 壳自检 Qt 24 条（1 条平台 SKIP）、pywebview 29 / 29）。6.0.15 这一档前端断言计数不变，pywebview 宿主分派从 15 条增到 18 条、新增 `AxonShell/tests/verify_pywebview.py` 29 条（pywebview 宿主 `window_control` 24 种操作、`window_state` 11 字段同形、`windowState` / `windowCloseRequested` 事件，没实现的 `window.drag` / `window.menu` / `tray` 仍不声明）。6.0.14 这一档断言计数不变（`window/state_geometry` 改断言 `alwaysOnTop` / `resizable` 等 11 个字段、Tauri 期望集去掉 `window.state`；caps 契约与宿主冒烟加断言 `tray` 不在 Python 宿主 caps 里；`window_state` 三宿主同形）。6.0.13 这一档 Tauri 宿主验证台加 4 条（`window/screens`、`window/state_geometry`、`load/last_load`、`load/last_load_failed`），Python 宿主与前端断言计数不变。6.0.12 这一档在多窗口套件加 5 条（Qt 壳原语：无边框窗口、拖动区、原生菜单事件、关闭守卫与放行）并给宿主冒烟加 2 条，其余计数不变。6.0.7 这一档没有改断言（只改了宿主适配的目录），少掉的两条多窗口断言是被裁剪的 `set_drag_regions`（5.8.17 起不再声明）。5.8.8 新增的 7 条是进程外控制器（`remote/*`）；比 49 条那档多的 14 条是编解码对齐、它补的两个真 bug、两把防漂的锁、一条盯协议形状的矩阵，以及 5.8.7 新增的两条协议版本断言（见下面「编解码对齐与协议形状」一节）；5.8.6 这一批多出 2 条（未知方法/未知属性，盯 reject 文案）与多窗口的 3 条（盯「加载失败要看得见」）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
 
 ## JavaScript → Python
 
@@ -719,3 +719,13 @@ Tauri（Rust）宿主的开窗冒烟同样在三处各通过一次（`SMOKE PASS
 - caps 词表加 `tray`（11 个）；Qt / pywebview 不声明它（caps 契约与 pywebview 宿主冒烟断言 `"tray" not in caps`），Tauri 的条件声明不变。
 - 文档：`docs/design/host-protocol.md` §7 扩成三宿主能力矩阵；`spec/adding-a-host.md` 词表同步；`ui-thread-and-shell.md` 托盘 token 改 `tray`。
 - 读数（本机 Linux offscreen，`axon-gui` 6.0.14，2026-12-16）：web **76 / 76**、多窗口 **37 / 37**、崩溃断线 20 / 20、媒体 11 / 11、caps 契约 4 / 4、pywebview 宿主 15 / 15；`mypy --strict` 31 个文件净；Tauri 验证台（Linux xvfb）**53 / 53**、0 跳过。
+
+## 6.0.15：pywebview 宿主补齐窗口壳原语（S4）
+
+- pywebview 宿主 `window_control` 从 5 种操作扩到 24 种（新增 `toggle_maximize`、`close_guard`、`confirm_close`、`always_on_top`、`set_title`、`show`、`hide`、`move_to`、`resize_to`、`move_by`、`set_bounds`、`center`、`activate`、`set_min_size`、`set_resizable`、`set_opacity`、`begin_system_move`、`system_menu`；`flash` / `skip_taskbar` / `set_max_size` 仍抛 `AxonCapabilityError`，`begin_system_move` / `system_menu` 返回 `False` 让壳走 JS 兜底）。
+- `window_state` 三宿主同形：pywebview 的 `minimized` / `maximized` / `fullscreen` 由 GTK 状态读回（其他后端由事件 + 控制操作跟踪），`visible` 为可读值，`focused` 仍为 `null`；未知窗口的 `window_control` 也抛 `AxonNotConnectedError`。
+- 宿主事件 `windowState`（60ms 合并）/ `windowCloseRequested` / `windowClosed`；`close_guard` / `confirm_close` 在 pywebview 上生效。
+- `run_on_ui`：GTK `GLib.idle_add`、WinForms `native.BeginInvoke`，Cocoa 等无入口跨线程抛 `AxonNotConnectedError`。
+- 修 pywebview 关窗挂死：等前端 api Promise settle（`window.__axonHandleReplies`）再 `window.destroy()`，closing 期间 `_push` 跳过 `evaluate_js`。
+- caps 仍 6 项（`asset` / `codec` / `window.control` / `window.multi` / `window.screens` / `window.frameless`）；`window.drag` / `window.menu` / `tray` 不声明。
+- 读数（本机 Linux，`axon-gui` 6.0.15，2026-12-16）：web **76 / 76**、pywebview 验证台 **74 / 74**、多窗口 **37 / 37**、崩溃断线 20 / 20、媒体 11 / 11、caps 契约 4 / 4、pywebview 宿主分派 18 / 18、pywebview 冒烟 15 / 15；`axon-shell` `tests/verify.py` Qt 24 条（1 SKIP：原生菜单仅 Windows）、`tests/verify_pywebview.py` **29 / 29**（真实 WebKitGTK + openbox）。

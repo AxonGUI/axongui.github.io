@@ -46,7 +46,7 @@ host.open_window("main", "http://127.0.0.1:5173", {"frameless": True})
 | 自绘标题栏拖动区 | ✅（Windows `WM_NCHITTEST`，6.0.12）| ❌ | ❌ | `window.drag` |
 | 原生菜单 | ✅（`QMenu`，选中项以 `windowMenu` 事件回传，6.0.12）| ❌ | ❌ | `window.menu` |
 | 托盘 | ❌ | ❌ | ⚠ 真实创建成功才声明 | `tray` |
-| 窗口控制 / 状态 | ✅ 27 种操作 | ✅ 5 种操作 | ✅ 9 种操作 | `window.control` |
+| 窗口控制 / 状态 | ✅ 27 种操作 | ✅ 24 种操作 | ✅ 9 种操作 | `window.control` |
 | 屏幕信息 | ✅（含工作区）| ✅ | ✅（有显示器时）| `window.screens` |
 | `axon://` + Range | ✅ | ❌ | ✅（6.0.13）| `scheme.range` |
 | 渲染进程崩溃事件 | ✅ | ❌ | ❌ | `renderCrash` |
@@ -58,7 +58,7 @@ host.open_window("main", "http://127.0.0.1:5173", {"frameless": True})
 | 宿主 | 操作 |
 | --- | --- |
 | Qt | `minimize` `maximize` `restore` `close` `toggle_maximize` `toggle_fullscreen` `fullscreen` `flash` `set_opacity` `always_on_top` `skip_taskbar` `set_title` `set_min_size` `set_max_size` `set_resizable` `show` `hide` `activate` `center` `set_bounds` `move_to` `resize_to` `move_by` `close_guard` `confirm_close` `begin_system_move` `system_menu` |
-| pywebview | `minimize` `maximize` `restore` `fullscreen` `close` |
+| pywebview | `minimize` `maximize` `restore` `toggle_maximize` `fullscreen` `toggle_fullscreen` `close` `close_guard` `confirm_close` `always_on_top` `set_title` `show` `hide` `move_to` `resize_to` `move_by` `set_bounds` `center` `activate` `set_min_size` `set_resizable` `set_opacity` `begin_system_move` `system_menu` |
 | Tauri 2 | `close` `minimize` `maximize` `unmaximize` `fullscreen` `unfullscreen` `focus` `hide` `show` |
 
 ## `window_state` 的字段与 `null`
@@ -73,8 +73,8 @@ host.open_window("main", "http://127.0.0.1:5173", {"frameless": True})
 | --- | --- | --- | --- |
 | 几何 `x` `y` `width` `height`、`alwaysOnTop` | ✅ | ✅ | ✅ |
 | `resizable` | ✅ | ✅ | ✅ |
-| `minimized` `maximized` `fullscreen` | ✅ | ⚠ 只有事件、读回为 `null` | ✅ |
-| `visible` `focused` | ✅ | `null`（后端没有该属性）| ✅ |
+| `minimized` `maximized` `fullscreen` | ✅ | ✅（GTK 读回；其他后端事件 + 控制操作跟踪）| ✅ |
+| `visible` `focused` | ✅ | `visible` ✅、`focused` `null`（后端没有该属性）| ✅ |
 
 ```python
 state = host.window_state("main")
@@ -94,8 +94,8 @@ Python 侧 `AxonEvent` 事件（由宿主派发）：
 | --- | --- | --- | --- | --- |
 | `loadFailed` | ✅ | ✅（预检失败）| ✅（6.0.13）| 页面加载失败；`{webName, url}` |
 | `windowClosed` | ✅ | ✅ | ❌ | 窗口关闭 |
-| `windowCloseRequested` | ✅ | ❌ | ❌ | 用户点关闭且页面注册了关闭守卫（`close_guard`）|
-| `windowState` | ✅ | ❌ | ❌ | 窗口状态变化（合并 60ms）|
+| `windowCloseRequested` | ✅ | ✅（6.0.15）| ❌ | 用户点关闭且页面注册了关闭守卫（`close_guard`）|
+| `windowState` | ✅ | ✅（6.0.15）| ❌ | 窗口状态变化（合并 60ms）|
 | `windowMenu` | ✅ | ❌ | ❌ | 原生菜单选中（`{requestId, id}`）|
 | `renderProcessCrashed` | ✅ | ❌ | ❌ | 渲染进程崩溃（对应 cap `renderCrash`）|
 
@@ -135,6 +135,8 @@ if (!caps.includes("window.frameless")) {
 
 `window.frameless` / `window.drag` / `window.menu` 在 6.0.12 按「真实消费方 + ADR + 断言」三件齐备加回 Qt 宿主（消费方 AxonShell 0.5 的 `ShellWindow`，断言在多窗口验证台 `host/frameless-window`、`shell/drag-regions`、`shell/menu-event` 等）。托盘（`tray`）由 Tauri 宿主实现并只在创建成功时声明；Qt / pywebview 暂不实现、不声明。这些能力是**可选的扩展**，不是核心语义：加回的前提是「真实消费方 + ADR + 一致性断言」三件齐备。扩展路线与各宿主做法记录在框架的设计文档里，不在用户可见的 API 合同里。
 
+6.0.15 起 pywebview 宿主也补齐了壳原语：`window_control` 24 种操作（`flash` / `skip_taskbar` / `set_max_size` 仍抛 `AxonCapabilityError`；`begin_system_move` / `system_menu` 返回 `False`，由壳的 JS 兜底拖窗）、`window_state` 11 字段、`windowState` / `windowCloseRequested` / `windowClosed` 事件，关闭守卫（`close_guard` / `confirm_close`）生效；`window.drag` / `window.menu` / `tray` 仍不声明。`ShellWindow` 在 pywebview 上可直接用，`AxonShell` 的 `tests/verify_pywebview.py` 29 条断言在真实 WebKitGTK 上跑。
+
 ## Tauri（Rust 宿主，实验）
 
 `hosts/rust/tauri`（框架仓库）是 Tauri 2 + Rust 宿主的最小实现：窗口由 Tauri 提供（WebKitGTK / WebView2 / WKWebView），控制器用 `sdk/rust` 的 `#[axon::controller]` 写在 Rust 里，前端用 `TauriTransport`。
@@ -156,7 +158,7 @@ Rust 控制器也可以调前端：宿主的 `axon_controller::js::install` 负�
 ## 选型建议
 
 - 需要自定义协议资源、崩溃诊断 → Qt。
-- 需要小体积、快启动、无 Qt 依赖 → pywebview；无边框窗口与整窗拖动在 pywebview 上可用。
+- 需要小体积、快启动、无 Qt 依赖 → pywebview；无边框窗口、窗口控制/状态、关闭守卫与 `windowState` / `windowCloseRequested` 事件 6.0.15 起齐全，整窗拖动走壳的 JS 兜底（没有 `window.drag` cap）。
 - 需要跨窗口 + 进程外控制器 → 三者都支持，语义一致；Tauri 的窗口由宿主创建，JS 不能自行开窗。
 - 需要 Rust 写窗口与业务、又想零 Python 运行时 → Tauri 宿主；控制器可以在 Rust 里，也可以仍用 Python / Node / Go / C# 进程外控制器。
 
