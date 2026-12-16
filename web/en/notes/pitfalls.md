@@ -1,3 +1,13 @@
+## Tauri host lacks assets / screen info / load diagnostics (6.0.12 and earlier)
+
+**Symptom**: on the Tauri host, images from `Axon.asset()` (`axon://`) do not load, `Axon.window.screens()` is unavailable (no `window.screens` in caps), `host.last_load(name)` cannot show `ok: false` after a failed load, or error wording differs from the Python host.
+
+**Root cause**: the Tauri host was the last one aligned with the Python host; on 6.0.12 and earlier it had no asset scheme, no screen info, and did not record load results. Protocol-level `method_not_found` / `property_not_found` were passed through as kernel wording.
+
+**Fix**: upgrade to `axon-gui>=6.0.13` (npm `^2.0.13`; the Tauri template pins `axon-tauri-host` / `axon-controller` to tag `v6.0.13`).
+
+**Self-check**: `Axon.caps` should contain `asset`, `scheme.range`, `window.screens`; calling a missing property should throw `RuntimeError: Property … of Controller … of Web … not found` with `e.detail` starting with `Traceback (most recent call last):`.
+
 ## Host-adapter import paths (since 6.0.7)
 
 6.0.7 turned the host adapters into packages: `axon.hosts.qt` / `axon.hosts.pywebview` import exactly as before, but `axon.hosts.qt_magicgui` no longer exists — import `AxonMagicGUI` from `axon.hosts.qt.magicgui` (usually just `from axon import AxonMagicGUI`). The front-end transports' source paths are now `core-js/lib/hosts/{qt,pywebview,tauri}.ts`; the package export names (`QWebChannelTransport`, …) are unchanged.

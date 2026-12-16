@@ -12,7 +12,7 @@ sudo apt-get install -y libxkbfile1        # QtWebEngine 运行时依赖
 core-py/.venv/bin/python core-py/tests/run_web_tests.py
 ```
 
-当前结果：**76 / 76 通过，失败 0**（本机 Linux、`axon-gui` 6.0.12，`2026-12-16`；同一批次多窗口 **37 / 37**、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11、caps 契约 4 / 4、pywebview 宿主 15 / 15；`axon-shell` 壳自检 24 条）。6.0.12 这一档在多窗口套件加 5 条（Qt 壳原语：无边框窗口、拖动区、原生菜单事件、关闭守卫与放行）并给宿主冒烟加 2 条，其余计数不变。6.0.7 这一档没有改断言（只改了宿主适配的目录），少掉的两条多窗口断言是被裁剪的 `set_drag_regions`（5.8.17 起不再声明）。5.8.8 新增的 7 条是进程外控制器（`remote/*`）；比 49 条那档多的 14 条是编解码对齐、它补的两个真 bug、两把防漂的锁、一条盯协议形状的矩阵，以及 5.8.7 新增的两条协议版本断言（见下面「编解码对齐与协议形状」一节）；5.8.6 这一批多出 2 条（未知方法/未知属性，盯 reject 文案）与多窗口的 3 条（盯「加载失败要看得见」）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
+当前结果：**76 / 76 通过，失败 0**（本机 Linux、`axon-gui` 6.0.13，`2026-12-16`；同一批次多窗口 **37 / 37**、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11、caps 契约 4 / 4、pywebview 宿主 15 / 15、Tauri 宿主验证台 **53 / 53 零跳过**；`axon-shell` 壳自检 24 条）。6.0.13 这一档 Tauri 宿主验证台加 4 条（`window/screens`、`window/state_geometry`、`load/last_load`、`load/last_load_failed`），Python 宿主与前端断言计数不变。6.0.12 这一档在多窗口套件加 5 条（Qt 壳原语：无边框窗口、拖动区、原生菜单事件、关闭守卫与放行）并给宿主冒烟加 2 条，其余计数不变。6.0.7 这一档没有改断言（只改了宿主适配的目录），少掉的两条多窗口断言是被裁剪的 `set_drag_regions`（5.8.17 起不再声明）。5.8.8 新增的 7 条是进程外控制器（`remote/*`）；比 49 条那档多的 14 条是编解码对齐、它补的两个真 bug、两把防漂的锁、一条盯协议形状的矩阵，以及 5.8.7 新增的两条协议版本断言（见下面「编解码对齐与协议形状」一节）；5.8.6 这一批多出 2 条（未知方法/未知属性，盯 reject 文案）与多窗口的 3 条（盯「加载失败要看得见」）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
 
 ## JavaScript → Python
 
@@ -705,3 +705,9 @@ Tauri（Rust）宿主的开窗冒烟同样在三处各通过一次（`SMOKE PASS
 - 宿主事件 `windowState` / `windowCloseRequested` / `windowMenu` / `windowClosed`。
 - `axon-shell` 0.5.0：`ShellWindow(host, …)` 宿主无关壳；`AxonShellWindow` 保留 Qt 兼容入口；`WindowBridge` 退出公开面（旧导入给 DeprecationWarning）。
 - 读数（Linux offscreen，`axon-gui` 6.0.12，2026-12-16）：web **76 / 76**、多窗口 **37 / 37**（新增 `host/frameless-window`、`shell/drag-regions`、`shell/menu-event`、`shell/close-guard`、`shell/close-confirm`）、崩溃断线 20 / 20、媒体 11 / 11、caps 契约 4 / 4、pywebview 宿主 15 / 15；`axon-shell` `tests/verify.py` 24 条（含 `hostwindow/state`、`hostwindow/maximize`、`hostwindow/close`）。
+
+## 6.0.13：Tauri 宿主对齐 Python 宿主
+
+- Tauri 宿主补齐：`axon://` 资产（`AxonAsset`，内存/磁盘文件）与 Range（206 / 416）、`window.screens`（含工作区）、`window_state` 几何字段、`loadFailed` 事件与 `last_load` 记录、错误文案与 Python 宿主一致（`RuntimeError: Property … of Controller … of Web … not found`，`detail` 带 `Traceback` 首行）。
+- 协议错误（`method_not_found` / `property_not_found`）在宿主分派出口翻译，Rust SDK 保持内核原文，conformance 套件不变。
+- 读数（Linux xvfb，`axon-gui` 6.0.13，2026-12-16）：Tauri 宿主验证台 **53 / 53**、0 跳过（新增 `window/screens`、`window/state_geometry`、`load/last_load`、`load/last_load_failed`）；Rust SDK conformance 单控制器 22 / 22、多控制器 27 / 27。

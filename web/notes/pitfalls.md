@@ -1,3 +1,13 @@
+## Tauri 宿主缺资产 / 屏幕信息 / 加载失败诊断（6.0.12 及以下）
+
+**症状**：Tauri 宿主上 `Axon.asset()` 生成的 `axon://` 图片打不开、`Axon.window.screens()` 拿不到（caps 里没有 `window.screens`）、页面加载失败后 `host.last_load(name)` 查不到 `ok: false`，或者错误文案与 Python 宿主不一样。
+
+**根因**：Tauri 宿主是最后对齐 Python 宿主的；6.0.12 及以下它没有资产协议、屏幕信息，也不记录加载结果。协议层的 `method_not_found` / `property_not_found` 当时直接透出内核原文。
+
+**修法**：升到 `axon-gui>=6.0.13`（npm `^2.0.13`；Tauri 模板把 `axon-tauri-host` / `axon-controller` 的 tag 钉到 `v6.0.13`）。
+
+**自查**：`Axon.caps` 里应出现 `asset`、`scheme.range`、`window.screens`；对不存在的属性调一次，应抛 `RuntimeError: Property … of Controller … of Web … not found` 且 `e.detail` 以 `Traceback (most recent call last):` 开头。
+
 ## 外部控制器往 stdout 打日志：协议帧被污染（5.8.8 起）
 
 **症状**：注册了 Node/Go 控制器后第一次调用就报「第一行不是 hello」或「协议版本是 …」，

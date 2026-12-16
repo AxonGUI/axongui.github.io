@@ -24,12 +24,12 @@ host.open_window("main", "http://127.0.0.1:5173", {"frameless": True})
 | --- | --- | --- | --- | --- |
 | Multiple windows | ✅ | ✅ | ⚠ host-created only | `window.multi` |
 | Window control / state | ✅ 27 operations; state includes `alwaysOnTop` / `resizable` | ✅ 5 (minimize/maximize/restore/fullscreen/close); state includes geometry and focus | ✅ 9 operations + state | `window.control` |
-| Screen info | ✅ (with work area) | ✅ | ❌ | `window.screens` |
+| Screen info | ✅ (with work area) | ✅ | ✅ (6.0.13, with work area) | `window.screens` |
 | Frameless window | ✅ (`AxonGUIOptions.frameless`, 6.0.12) | ✅ (whole-window drag) | ❌ | `window.frameless` |
 | Self-drawn titlebar drag regions | ✅ (Windows `WM_NCHITTEST`, 6.0.12) | ❌ | ❌ | `window.drag` |
 | Native menus | ✅ (`QMenu`; selection returns as a `windowMenu` event, 6.0.12) | ❌ | ❌ | `window.menu` |
-| `axon://` + Range | ✅ | ❌ | ❌ | `scheme.range` |
-| Assets (images/files) | ✅ custom scheme | ✅ loopback HTTP (ephemeral 127.0.0.1 port) | ❌ | `asset` |
+| `axon://` + Range | ✅ | ❌ | ✅ (6.0.13) | `scheme.range` |
+| Assets (images/files) | ✅ custom scheme | ✅ loopback HTTP (ephemeral 127.0.0.1 port) | ✅ `axon://` custom scheme (6.0.13) | `asset` |
 | Renderer crash event | ✅ | ❌ | ❌ | `renderCrash` |
 | Large-string codec | ✅ | ✅ | ✅ | `codec` |
 | Tray | ❌ | ❌ | ⚠ declared only when created | `tray` |
@@ -99,8 +99,8 @@ AXON_WEB_ROOT=$PWD/web ./target/release/axon-tauri-host
 
 Rust controllers can also call the front end: the host's `axon_controller::js::install` pushes requests into the page, the page registers `AxonController.register("MyJs", { ping: () => "pong" })`, and a controller calls `axon_controller::js::call("MyJs", "ping", vec![], 5000)` to get the value back (blocking until reply or timeout).
 
-Scope: `call` / `get` / `set`, async reply push, large-string compression (≥256KB, same rules as the framework), cross-window `AxonCross.windows()` / `call` / `broadcast` / `emit`, window control (`axon_window_control`: hide/show/maximize/unmaximize/fullscreen/minimize/close/focus, with `axon_window_state`), and a tray (declared only when it was created successfully). Windows are created by the host (the example opens a second one with `AXON_TAURI_SECOND=1`); the JS side cannot open windows on its own.
+Scope: `call` / `get` / `set`, async reply push, large-string compression (≥256KB, same rules as the framework), cross-window `AxonCross.windows()` / `call` / `broadcast` / `emit`, window control (`axon_window_control`: hide/show/maximize/unmaximize/fullscreen/minimize/close/focus, with `axon_window_state`), `axon://` assets with Range (6.0.13), screen info (6.0.13), load results (`loadFailed` event and `last_load`, 6.0.13), and a tray (declared only when it was created successfully). Windows are created by the host (the example opens a second one with `AXON_TAURI_SECOND=1`); the JS side cannot open windows on its own.
 
 Platforms: the window smoke runs in CI on Linux (WebKitGTK), Windows (WebView2) and macOS (WKWebView); `tauri build --bundles deb` produces a `.deb`.
 
-`Axon.caps` declares `codec` and `window.control`, plus `tray` when a tray is available. **No** sync calls (webview IPC is Promise-based; the main thread cannot block). It is not in `run_host_caps_tests.py` (that test only covers the Python hosts), so its caps are guarded by the three-platform smoke (hide→show round-trip and codec round-trip).
+`Axon.caps` declares `window.control`, `window.state`, `asset`, `scheme.range`, plus `window.screens` when monitors are present, `codec` when large-string compression is available, and `tray` when a tray is available. **No** sync calls (webview IPC is Promise-based; the main thread cannot block). It is not in `run_host_caps_tests.py` (that test only covers the Python hosts), so its caps and capabilities are guarded by the Tauri host verifier (`AXON_VERIFY=1`, 53 checks, zero skipped) and the three-platform smoke.
