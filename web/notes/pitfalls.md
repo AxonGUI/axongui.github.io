@@ -1,3 +1,13 @@
+## 宿主能力矩阵的旧说法（6.0.13 及以下）
+
+**症状**：按文档写 `window_state` 的字段判断时对不上：读 `state.on_top` 在 Qt 上永远是 `undefined`（pywebview / Tauri 能读到）；`state.resizable` 只在 Qt 有；`state.exists` 只在 pywebview 有；拿 `state["minimized"] === false` 当「没最小化」——在 pywebview 上它是 `null`（该宿主不报告）。或者 `Axon.caps` 里出现 `window.state`（Tauri）却找不到这个能力的定义，文档里 `window.tray` 与 `tray` 混用。
+
+**根因**：6.0.13 及以下三宿主的 `window_state` 字段不统一（pywebview：`exists` + `on_top`，Tauri：`on_top` + `scale`，Qt：`alwaysOnTop` + `resizable`），未知窗口 pywebview 返回 `{exists: false}` 而 Qt 抛错；Tauri 多声明了一个与 `window.control` 重叠的 `window.state` cap；caps 词表里没有 `tray`。
+
+**修法**：升到 `axon-gui>=6.0.14`（npm `^2.0.14`）。`window_state` 统一为 11 字段（`visible` / `minimized` / `maximized` / `fullscreen` / `focused` / `alwaysOnTop` / `resizable` / `x` / `y` / `width` / `height`），观测不到一律 `null`，未知窗口抛 `AxonNotConnectedError`；`window.state` cap 删除（`window.control` 覆盖）；托盘能力名是 `tray`（仅 Tauri 条件声明）。
+
+**自查**：`host.window_state(name)` 返回的键集固定为上述 11 个；`s["minimized"] is None` 表示该宿主不报告，不要当 `False`；`Axon.caps` 里不应出现 `window.state`；`"window.tray" in caps` 为 `false`。
+
 ## Tauri 宿主缺资产 / 屏幕信息 / 加载失败诊断（6.0.12 及以下）
 
 **症状**：Tauri 宿主上 `Axon.asset()` 生成的 `axon://` 图片打不开、`Axon.window.screens()` 拿不到（caps 里没有 `window.screens`）、页面加载失败后 `host.last_load(name)` 查不到 `ok: false`，或者错误文案与 Python 宿主不一样。
@@ -461,7 +471,7 @@ pywebview 的 `window_state` 只回 `{exists}`。应用据此写「有就启用�
 5.8.17 起：未实现的能力不声明；`set_drag_regions` 从宿主契约删除；pywebview 补上
 `frameless`／完整 `window_state`／`screens`。判断「能不能用」只看 `Axon.caps`，不要再按宿主猜。
 
-6.0.12 起 Qt 的 `window.frameless`／`window.drag`／`window.menu` 有了真实实现（消费方 AxonShell 0.5），重新出现在 caps 里；`window.tray`／`devtools` 仍无实现、不声明。
+6.0.12 起 Qt 的 `window.frameless`／`window.drag`／`window.menu` 有了真实实现（消费方 AxonShell 0.5），重新出现在 caps 里；`window.tray`／`devtools` 仍无实现、不声明。6.0.14 起托盘的能力名是 `tray`（仅 Tauri 在真的建出托盘时声明），`window.tray` 从来不是能力名；`window.state` 这个 cap 已删除。
 
 ## `await Axon.控制器` 报 `Property then of Controller … not found`
 

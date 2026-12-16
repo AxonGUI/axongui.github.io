@@ -1,3 +1,13 @@
+## Older descriptions of the host capability matrix (6.0.13 and earlier)
+
+**Symptom**: judging by `window_state` fields doesn't line up: reading `state.on_top` is always `undefined` on Qt (pywebview / Tauri return it); `state.resizable` exists only on Qt; `state.exists` only on pywebview; treating `state["minimized"] === false` as "not minimized" — on pywebview it is `null` (that host does not report it). Or `window.state` shows up in `Axon.caps` (Tauri) with no capability entry defining it, and docs mix `window.tray` with `tray`.
+
+**Root cause**: on 6.0.13 and earlier the three hosts' `window_state` shapes differed (pywebview: `exists` + `on_top`; Tauri: `on_top` + `scale`; Qt: `alwaysOnTop` + `resizable`), pywebview returned `{exists: false}` for an unknown window while Qt raised; Tauri declared an extra `window.state` cap overlapping `window.control`; `tray` was not in the caps vocabulary.
+
+**Fix**: upgrade to `axon-gui>=6.0.14` (npm `^2.0.14`). `window_state` is unified to 11 fields (`visible` / `minimized` / `maximized` / `fullscreen` / `focused` / `alwaysOnTop` / `resizable` / `x` / `y` / `width` / `height`), anything a host cannot observe is `null`, an unknown window raises `AxonNotConnectedError`; the `window.state` cap is removed (`window.control` covers it); the tray capability name is `tray` (declared conditionally by Tauri only).
+
+**Self-check**: `host.window_state(name)` returns exactly those 11 keys; `s["minimized"] is None` means the host does not report it — do not treat it as `False`; `Axon.caps` must not contain `window.state`; `"window.tray" in caps` is `false`.
+
 ## Tauri host lacks assets / screen info / load diagnostics (6.0.12 and earlier)
 
 **Symptom**: on the Tauri host, images from `Axon.asset()` (`axon://`) do not load, `Axon.window.screens()` is unavailable (no `window.screens` in caps), `host.last_load(name)` cannot show `ok: false` after a failed load, or error wording differs from the Python host.
