@@ -24,12 +24,12 @@ host.open_window("main", "http://127.0.0.1:5173", {"frameless": True})
 | --- | --- | --- | --- | --- |
 | 多窗口 | ✅ | ✅ | ⚠ 只能宿主创建 | `window.multi` |
 | 窗口控制 / 状态 | ✅ 27 种操作，状态含 `alwaysOnTop` / `resizable` | ✅ 5 种（最小化/最大化/还原/全屏/关闭），状态含几何与焦点 | ✅ 9 种操作 + 状态 | `window.control` |
-| 屏幕信息 | ✅（含工作区） | ✅ | ❌ | `window.screens` |
+| 屏幕信息 | ✅（含工作区） | ✅ | ✅（6.0.13，含工作区） | `window.screens` |
 | 无边框窗口 | ✅（`AxonGUIOptions.frameless`，6.0.12） | ✅（整窗拖动） | ❌ | `window.frameless` |
 | 自绘标题栏拖动区 | ✅（Windows `WM_NCHITTEST`，6.0.12） | ❌ | ❌ | `window.drag` |
 | 原生菜单 | ✅（`QMenu`，选中项以 `windowMenu` 事件回传，6.0.12） | ❌ | ❌ | `window.menu` |
-| `axon://` + Range | ✅ | ❌ | ❌ | `scheme.range` |
-| 资产（图片/文件直出） | ✅ 自定义协议 | ✅ 本机 HTTP（127.0.0.1 临时端口） | ❌ | `asset` |
+| `axon://` + Range | ✅ | ❌ | ✅（6.0.13） | `scheme.range` |
+| 资产（图片/文件直出） | ✅ 自定义协议 | ✅ 本机 HTTP（127.0.0.1 临时端口） | ✅ `axon://` 自定义协议（6.0.13） | `asset` |
 | 渲染进程崩溃事件 | ✅ | ❌ | ❌ | `renderCrash` |
 | 大字符串压缩 | ✅ | ✅ | ✅ | `codec` |
 | 托盘 | ❌ | ❌ | ⚠ 创建成功才声明 | `tray` |
@@ -96,11 +96,11 @@ AXON_WEB_ROOT=$PWD/web ./target/release/axon-tauri-host
 
 Rust 控制器也可以调前端：宿主的 `axon_controller::js::install` 负责把请求推进页面，页面用 `AxonController.register("MyJs", { ping: () => "pong" })` 注册，控制器里 `axon_controller::js::call("MyJs", "ping", vec![], 5000)` 就能拿到返回值（阻塞到回包或超时）。
 
-范围：`call` / `get` / `set`、结果异步推回、大字符串压缩（≥256KB，规则与框架一致）、跨窗口 `AxonCross.windows()` / `call` / `broadcast` / `emit`、窗口控制（`axon_window_control`：hide/show/maximize/unmaximize/fullscreen/minimize/close/focus，配合 `axon_window_state`）、托盘（创建成功才声明）。窗口由宿主创建（示例用 `AXON_TAURI_SECOND=1` 开第二个），JS 侧不能自行开窗。
+范围：`call` / `get` / `set`、结果异步推回、大字符串压缩（≥256KB，规则与框架一致）、跨窗口 `AxonCross.windows()` / `call` / `broadcast` / `emit`、窗口控制（`axon_window_control`：hide/show/maximize/unmaximize/fullscreen/minimize/close/focus，配合 `axon_window_state`）、`axon://` 资产与 Range（6.0.13）、屏幕信息（6.0.13）、加载结果（`loadFailed` 事件与 `last_load`，6.0.13）、托盘（创建成功才声明）。窗口由宿主创建（示例用 `AXON_TAURI_SECOND=1` 开第二个），JS 侧不能自行开窗。
 
 平台：Linux（WebKitGTK）、Windows（WebView2）、macOS（WKWebView）三处的开窗冒烟都在 CI 里跑；`tauri build --bundles deb` 产出 `.deb`。
 
-`Axon.caps` 声明 `codec`、`window.control`，托盘可用时再加 `tray`；**没有**同步调用（WebView 的 IPC 是 Promise，主线程不能阻塞）。宿主是 Rust 实现，所以它不在 `run_host_caps_tests.py`（只覆盖 Python 宿主）里，caps 由三平台冒烟断言（`hide`→`show` 往返与 codec 往返）。
+`Axon.caps` 声明 `window.control`、`window.state`、`asset`、`scheme.range`，有显示器时加 `window.screens`，大字符串压缩可用时加 `codec`，托盘可用时加 `tray`；**没有**同步调用（WebView 的 IPC 是 Promise，主线程不能阻塞）。宿主是 Rust 实现，所以它不在 `run_host_caps_tests.py`（只覆盖 Python 宿主）里，caps 与能力由 Tauri 宿主验证台（`AXON_VERIFY=1`，53 条零跳过）与三平台冒烟断言。
 
 ## 选型建议
 
