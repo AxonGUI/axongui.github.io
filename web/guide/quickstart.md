@@ -2,29 +2,35 @@
 
 一个 Axon 应用由两部分组成：
 
-- **Python 侧**：一个普通 Python 程序，用 `AxonGUI` 打开一个窗口。
-- **网页侧**：一个普通 HTML/Vue 页面，放在窗口里显示。
+- **宿主侧**：打开窗口、承载页面，并让页面调得到你的代码。三种宿主任选一个：**PySide6**（Qt WebEngine）、**pywebview**（系统 WebView）、**Tauri 2**（Rust 宿主）。
+- **网页侧**：一个普通 HTML / Vue 页面，放在窗口里显示。三种宿主共用同一套前端 `Axon` API，**页面代码完全一样**。
 
-两端通过 `Axon` 这个对象互相调用（还没弄清它是什么？先看[什么是 Axon](/guide/what-is-axon)）。两种安装方式选一种，都能在几分钟内看到第一个「JS 调用 Python」的往返；想尽快看到东西就走方式一（官方模板，框架、构建、示例都配好了），想自己接线、或者只要一个纯 HTML 页面就走方式二。
+选一个宿主看它那侧的快速开始（下面三个页签）；「网页侧」是公共的，在页签后面。各宿主能力的差别见[宿主能力矩阵](/guide/hosts)。还没弄清 Axon 是什么？先看[什么是 Axon](/guide/what-is-axon)。
+
+## 选宿主
+
+| 宿主 | 窗口 / WebView | 宿主侧代码 | 官方模板 |
+| --- | --- | --- | --- |
+| **PySide6** | Qt WebEngine | Python（`AxonGUI`） | `pyside6-vue` / `pyside6-react` / `pyside6-angular`，都支持 `--shell` |
+| **pywebview** | 系统 WebView（WebKitGTK / WKWebView / WebView2） | Python（`PyWebviewHost`） | `pywebview-vanilla` / `pywebview-vue` / `pywebview-react` / `pywebview-angular` |
+| **Tauri 2** | 系统 WebView（wry） | Rust（`axon-tauri-host`） | `tauri-vue` / `tauri-react` / `tauri-angular` |
+
+- 要**最全能力**（托盘、`AxonMagicGUI` 回 Qt 主线程、无边框壳 `axon-shell`）→ PySide6。
+- 要**窗口不经过 Qt WebEngine**（系统 WebView 更轻）但宿主仍用 Python → pywebview（能力是三方对齐后的最小集：没有 `tray`、`window.drag`/`window.menu`，也没有 `--shell`）。
+- 要**宿主用 Rust**、体积最小 → Tauri（窗口由宿主创建，没有 `window.multi` / 无边框；有 `axon://` + Range 与托盘；`window_control` 是 9 种操作的最小集）。
 
 ## 前置条件
 
-| 需要 | 说明 |
-| --- | --- |
-| Python 3.12 / 3.13 / 3.14 / 3.15 | `python --version` 确认一下。这四个版本都是**声明支持**的：元数据写 `>=3.12,<3.16`，CI 里每个版本都跑真 WebEngine（见[验证记录](/notes/verified)） |
-| Node.js 20+ | 只有网页侧需要构建（Vue/TypeScript）时才用到；纯 HTML 页面不需要 |
-| Linux 额外依赖 | `sudo apt-get install -y libxkbfile1`（Qt WebEngine 需要，缺了 `import axon` 会直接失败） |
+| 需要 | 什么时候 | 说明 |
+| --- | --- | --- |
+| Python 3.12 / 3.13 / 3.14 / 3.15 | PySide6、pywebview | `python --version` 确认。四个版本都在 CI 里跑真 WebEngine（元数据写 `>=3.12,<3.16`，见[验证记录](/notes/verified)） |
+| Node.js 20+ | 三种宿主（模板前端构建）；纯 HTML 页面不需要 | |
+| Rust 工具链（`rustup`） | Tauri | `cargo --version` 确认 |
+| Linux 系统库 | 每种宿主不同 | 各自页签里给了 `apt-get` 行（PySide6 要 `libxkbfile1`；pywebview 要系统 WebKitGTK；Tauri 要 `libwebkit2gtk-4.1-dev` 等） |
 
-平台支持（都有真 WebEngine 的验证记录，见[验证记录](/notes/verified)）：
+平台支持：Windows 10/11 x64、Linux x64、macOS（arm64 与 x86_64）三种宿主都支持。验证范围各不同：PySide6 在 Linux 与 macOS 两架构有当前档验证台读数（Windows 真机读数停在 5.8.6 的 37 条档）；pywebview 在 Linux / macOS arm64 跑完整验证台、Windows 跑打包后的 WebView2 窗口；Tauri 在 Linux 跑 53 条验证台、三平台跑开窗冒烟。全部读数见[验证记录](/notes/verified)。
 
-| 系统 | 状态 |
-| --- | --- |
-| Windows 10/11 x64 | 支持 |
-| Linux x64 | 支持（需要上面那行额外依赖） |
-| macOS arm64（Apple Silicon） | 支持（CI 上真窗口验证过） |
-| macOS x86_64（Intel） | 支持（CI 上真窗口验证过） |
-
-macOS 上还没有签名/公证，从 [Releases](https://github.com/AxonGUI/axongui.github.io/releases/latest) 下载的客户端第一次打开前要先去掉隔离标记：
+macOS 上文档站客户端还没有签名/公证，从 [Releases](https://github.com/AxonGUI/axongui.github.io/releases/latest) 下载后第一次打开前要去掉隔离标记：
 
 ```bash
 xattr -dr com.apple.quarantine AxonDocs
@@ -32,58 +38,35 @@ xattr -dr com.apple.quarantine AxonDocs
 
 自己 `pip install axon-gui` 写的应用不受这个影响。
 
-## 方式一：用官方模板生成项目（推荐）
+## 宿主侧
 
-官方模板有四套：**Vue 3**、**React 19**、**Angular 22**，以及不装 Qt 的 **pywebview**（用系统 WebView 开窗，启动更快、体积更小），都配好了构建和示例，选一套直接开始写界面。
+<HostTabs>
+<template #pyside6>
 
-**第一步仍然是安装 `axon-gui`**——`init` 这个命令来自它，而且它要能在任意目录里调用
-（装在全局、或者用 `uv tool` / `pipx` 这类独立的命令行环境里），不能只在某个项目的
-虚拟环境里。装命令本身（三选一，推荐 `uv tool`——独立环境、命令全局可用）：
-
-::: code-group
-
-```bash [uv tool]
-uv tool install axon-gui
-```
-
-```bash [pipx]
-pipx install axon-gui
-```
-
-```bash [pip]
-pip install --user axon-gui
-```
-
-:::
+**官方模板（推荐）**。`init` 这个命令来自 `axon-gui`，要能在任意目录里调用——先把它装在独立环境里（装一次）：
 
 ```bash [终端]
-# 第二步：生成项目（在任何空目录里都行）
-axon-gui init myapp                 # 默认 Vue 3
-axon-gui init myapp -t react        # React 19
-axon-gui init myapp -t angular      # Angular 22
-axon-gui init myapp -t pywebview    # 系统 WebView（不装 Qt）
+uv tool install axon-gui      # 或 pipx install axon-gui / pip install --user axon-gui
 ```
 
-四套模板的用法完全一样：`main.py` 起窗口、`controller/` 写 Python、`web/` 写界面；pywebview 那套把 `AxonGUI` 换成 `PyWebviewHost`，前端代码不变。
-想先看看有哪些：`axon-gui init --list`。
+然后生成项目（PySide6 的三套模板，默认 Vue 3）：
 
-::: tip 只用装这一次
-`axon-gui init` 会把 Python 运行时和网页运行时（含预构建的 `dist`）一起 vendor 进
-`myapp/vendor/`，所以生成出来的项目不再需要 `axon-gui` 这个命令、也不依赖你 clone 过本仓库。
+```bash [终端]
+axon-gui init myapp                 # Vue 3 + Vite（默认）
+axon-gui init myapp -t react        # React 19
+axon-gui init myapp -t angular      # Angular 22
+axon-gui init --list                # 看看全部模板 id
+```
 
-想直接要**无边框窗口 + 自绘标题栏**（VSCode 那种顶栏），生成时就换成外观层变体
-<Badge type="warning" text="5.3.5+" />：
+`init` 会把 Python 运行时和网页运行时（含预构建的 `dist`）一起 vendor 进 `myapp/vendor/`，所以生成出来的项目不再需要 `axon-gui` 命令，也不依赖你 clone 过本仓库。
+
+想直接要**无边框窗口 + 自绘标题栏**（VSCode 那种顶栏），生成时加上 `--shell`，三套 PySide6 模板都可用：
 
 ```bash [终端]
 axon-gui init myapp --shell
 ```
 
-它会额外装 `axon-shell`、把 `main.py` 换成 `AxonShellWindow`，并在模板里放一条带
-`data-axon-drag` 的顶栏和三个窗口按钮——样式随你改，Python 侧不用动。
-
-`--shell` 对三套模板（vue / react / angular）都可用，`-t` 想选哪套都行。
-
-模板在独立仓库 [AxonGUI/templates](https://github.com/AxonGUI/templates)，跟框架分开迭代；CLI 取它的 main 分支，两边各自有 CI 跑构建和契约测试。
+它会额外装 `axon-shell`、把 `main.py` 换成 `AxonShellWindow`，并在模板里放一条带 `data-axon-drag` 的顶栏和三个窗口按钮——样式随你改，Python 侧不用动。
 
 生成的结构：
 
@@ -94,48 +77,29 @@ myapp/
 ├── controller/
 │   └── Greeter.py           # 一个示例控制器：Axon.Greeter.greet("Axon") 调它
 ├── vendor/
-│   ├── axon-py/             # Python 运行时（随项目走，不依赖全局安装）
-│   └── axon-core/           # 网页运行时（预构建的 dist，npm 直接能吃）
+│   ├── axon-py/             # Python 运行时（随项目走）
+│   └── axon-core/           # 网页运行时（预构建的 dist）
 └── web/
     └── src/components/JSCallPY.vue   # 一个示例组件：调用上面的控制器
 ```
 
-然后三步跑起来：
+三步跑起来：
 
 ```bash [终端]
 cd myapp
 uv sync                            # 装 Python 依赖（装的是项目里自带的 vendor/axon-py）
-cd web && npm install && npm run build   # 构建前端
+cd web && npm install && npm run build   # 构建前端（Angular 产物在 dist/browser）
 cd ../.. && python main.py
 ```
 
-模板会把运行时直接 vendor 进项目（`vendor/axon-py`、`vendor/axon-core`），所以这里不需要
-clone 本仓库、也不需要从源码构建——`uv sync` 装的就是项目自带的副本。
-
-窗口打开后点页面上的按钮，Python 控制台会打印 `-----JSCallPYController-onCall- count 1-----`，页面上显示 Python 返回的文字。
-
-开发前端时不用每次构建，用 Vite 热更新：
+点页面上的按钮，Python 控制台打印 `-----JSCallPYController-onCall- count 1-----`，页面上显示 Python 返回的文字。开发前端时不用每次构建，用 Vite 热更新：
 
 ```bash [终端]
 cd web && npm run dev       # 5173 端口
-WEB_ENV=dev python main.py          # 窗口直接连 5173
+WEB_ENV=dev python main.py  # 窗口直接连 5173
 ```
 
-## 方式二：从 PyPI / npm 安装
-
-```bash [终端]
-pip install axon-gui      # Python 侧
-npm install axon-gui      # 网页侧（纯 HTML 页面可以不用 npm，见下）
-```
-
-::: tip 版本
-`axon-gui` 已发布在 [PyPI](https://pypi.org/project/axon-gui/)，`npm install axon-gui` 拿的是网页运行时，
-两边版本号分别是 **5.4.0**（Python）和 **1.1.2**（npm），页面运行时跟框架版本解耦，各自升级即可。
-:::
-
-装好之后，一个能跑起来的最小项目只有两个文件。
-
-### `main.py` —— Python 侧
+**手写最小项目**（不走模板）：`pip install axon-gui` 会装好 PySide6 和 `axon` 包：Linux 还需要 `sudo apt-get install -y libxkbfile1`（Qt WebEngine 运行时）。`main.py` 见下，和网页侧 `index.html` 放同一目录：
 
 ```python [main.py]
 import sys
@@ -163,9 +127,175 @@ if __name__ == "__main__":
     raise SystemExit(main())
 ```
 
-关键只有三行：`@AxonController("MainView")` 把类注册给窗口、`AxonGUI("MainView", url)` 创建窗口、方法照常写。
+关键只有三行：`@AxonController("MainView")` 把类注册给这个窗口、`AxonGUI("MainView", url)` 创建窗口、方法照常写。写好后 `python main.py`。
 
-### `index.html` —— 网页侧
+</template>
+<template #pywebview>
+
+**官方模板（推荐）**。先装 `axon-gui`（`init` 命令来自它，装在独立环境里，装一次）：
+
+```bash [终端]
+uv tool install axon-gui      # 或 pipx install axon-gui / pip install --user axon-gui
+```
+
+pywebview 的四套模板（窗口由系统 WebView 打开，不经过 Qt WebEngine）：
+
+```bash [终端]
+axon-gui init myapp -t pywebview             # 原生 TS + Vite（不挑框架）
+axon-gui init myapp -t pywebview-vue         # Vue 3
+axon-gui init myapp -t pywebview-react       # React 19
+axon-gui init myapp -t pywebview-angular     # Angular 22
+axon-gui init --list                         # 看看全部模板 id
+```
+
+Linux 上先装系统 WebKitGTK 和 PyGObject（`pywebview` 靠它们开窗）：
+
+```bash [终端]
+sudo apt-get install -y python3-gi gir1.2-webkit2-4.1
+```
+
+`init` 会把 Python 运行时、网页运行时一起 vendor 进 `myapp/vendor/`，并在 `pyproject.toml` 里加 `pywebview>=6.2`。生成的结构和 PySide6 模板一样（`main.py` / `controller/` / `web/` / `vendor/`），只是 `main.py` 用的是 `PyWebviewHost`、没有 `--shell`（它的窗口本来就是系统 WebView，没有 `axon-shell` 形态）：
+
+```python [main.py]
+import webview
+
+from axon.hosts.pywebview import PyWebviewHost
+
+import controller  # 确保装饰器执行，把 @AxonController 注册进来
+
+def create_host() -> PyWebviewHost:
+    host = PyWebviewHost()
+    host.register_controller(controller.Greeter())
+    return host
+
+def main() -> int:
+    url = ...  # 本地静态服务的地址，模板里已接好
+    host = create_host()
+    host.open_window("MainView", url, {"frameless": False})
+    webview.start(debug=False)
+    return 0
+```
+
+三步跑起来：
+
+```bash [终端]
+cd myapp
+uv sync                                      # 同时装 axon-gui 与 pywebview>=6.2
+cd web && npm install && npm run build       # 构建前端
+cd ../.. && python main.py
+```
+
+开发前端时用 Vite 热更新：
+
+```bash [终端]
+cd web && npm run dev       # 5173 端口
+WEB_ENV=dev python main.py  # 窗口直接连 5173
+```
+
+**手写最小项目**：装 `pip install axon-gui pywebview`，再装上面的 Linux 系统依赖。`main.py` 用 `PyWebviewHost` 替代 `AxonGUI`，页面 `index.html` 和另外两个宿主完全一样：
+
+```python [main.py]
+import functools
+import http.server
+import threading
+from pathlib import Path
+
+import webview
+
+from axon import AxonController
+from axon.hosts.pywebview import PyWebviewHost
+
+HERE = Path(__file__).resolve().parent
+
+@AxonController("MainView")
+class Greeter:
+    def greet(self, name: str) -> str:
+        return f"你好, {name}!"
+
+def main() -> int:
+    httpd = http.server.ThreadingHTTPServer(
+        ("127.0.0.1", 0),
+        functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(HERE)),
+    )
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+    host = PyWebviewHost()
+    host.register_controller(Greeter())
+    host.open_window("MainView", f"http://127.0.0.1:{httpd.server_address[1]}/index.html")
+    webview.start()
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+```
+
+写好后 `python main.py`。注意 `axon-gui` 包本身仍依赖 PySide6（`pip install axon-gui` 会把 PySide6 一起装上）；pywebview 的「不经 Qt」指的是窗口和 WebView 不经过 Qt WebEngine。
+
+</template>
+<template #tauri>
+
+Tauri 2 的宿主是 Rust 进程（`axon-tauri-host`），控制器用 `#[axon_controller::controller]` 写在 `src-tauri/` 里。`axon-gui init` 目前只生成 Python 宿主的项目；Tauri 模板在 [AxonGUI/templates](https://github.com/AxonGUI/templates) 里，直接克隆取用：
+
+```bash [终端]
+git clone https://github.com/AxonGUI/templates.git
+cd templates/tauri-vue        # 或 tauri-react / tauri-angular
+```
+
+需要 Rust 工具链（`rustup`）和平台构建依赖。Linux（Ubuntu）上：
+
+```bash [终端]
+sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev \
+  libappindicator3-dev librsvg2-dev patchelf
+```
+
+三个模板的入口都是 `src-tauri/src/main.rs`：
+
+```rust [main.rs]
+use std::path::PathBuf;
+
+use axon_tauri_host::builder;
+
+struct Greeter;
+
+#[axon_controller::controller]
+impl Greeter {
+    #[axon]
+    fn greet(&self, name: String) -> String {
+        format!("你好，{name}！")
+    }
+}
+
+fn main() {
+    let web_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../web/dist");
+    builder(vec![Box::new(Greeter)], web_root)
+        .run(tauri::generate_context!())
+        .expect("Tauri 启动失败");
+}
+```
+
+`src-tauri/Cargo.toml` 从 git 依赖 `axon-tauri-host` 和 `axon-controller`（模板钉在框架 tag 上）：
+
+```toml [Cargo.toml]
+[dependencies]
+axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.15", package = "axon-tauri-host" }
+axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.15", package = "axon-controller" }
+```
+
+构建前端、再跑 Rust 宿主（第一次会下载并编译 Tauri 依赖）：
+
+```bash [终端]
+cd web && npm install && npm run build
+cd ../src-tauri && cargo run --release
+```
+
+说明：Rust 侧控制器方法都是同步方法（每个调用在宿主的工作线程里执行，不阻塞页面）；`async fn` 控制器方法 Rust SDK 暂不支持。其他语言（Node / Go / C#）的控制器可以走进程外 SDK，见[多语言控制器](/guide/remote-controllers)；Rust 的控制器宏也见于[Rust 控制器](/guide/controllers/rust)。
+
+</template>
+</HostTabs>
+
+## 网页侧
+
+三种宿主用的是同一套 `Axon` 前端 API：`await AxonInit()` 握手之后，`await Axon.<控制器>.<方法>(...)` 就调到宿主侧代码。网页侧不需要知道窗口是谁开的。最小示例（和三个宿主页签里的 `main.py` 配套，放同一目录的 `index.html`，经过打包器时把 `window.axon` 换成 `import { Axon, AxonInit } from "axon-gui"`）：
 
 ```html [index.html]
 <!doctype html>
@@ -173,21 +303,21 @@ if __name__ == "__main__":
   <head><meta charset="utf-8" /><title>Hello Axon</title></head>
   <body>
     <h1>Hello Axon</h1>
-    <button id="run">调用 Python</button>
+    <button id="run">调用宿主</button>
     <pre id="out"></pre>
 
     <script src="./node_modules/axon-gui/dist/axon.umd.cjs"></script>
     <script>
       const { Axon, AxonInit } = window.axon;
 
-      // 启动时连一次通道（await 写法；普通 <script> 里没有顶层 await，包一层 async 函数）
+      // 启动时连一次通道（普通 <script> 里没有顶层 await，包一层 async 函数）
       (async () => {
         const status = await AxonInit();
         console.log("connected:", status.connected);
       })();
 
       document.getElementById("run").addEventListener("click", async () => {
-        // 就是这一行：调用 Python 侧的 Greeter.greet
+        // 这一行就调到宿主侧的 Greeter.greet；三种宿主写法相同
         document.getElementById("out").textContent = await Axon.Greeter.greet("Axon");
       });
     </script>
@@ -195,22 +325,17 @@ if __name__ == "__main__":
 </html>
 ```
 
-跑起来：
-
-```bash [终端]
-python main.py
-```
-
-窗口里点一下「调用 Python」，页面上出现 `你好, Axon!` —— 这句话是 Python 算完传回来的。
+窗口里点一下「调用宿主」，页面上出现 `你好, Axon!` —— 这句话是你的宿主代码算完传回来的。之后所有示例（[调用宿主方法](/examples/call)、[属性](/examples/property)等到）里，网页侧代码三种宿主通用；宿主侧代码可以用页面顶部的 **Python / Rust** 页签切换。
 
 ::: tip 用打包器（Vite / webpack）时
-页面里改成 `import { Axon, AxonInit } from "axon-gui";` 即可，后面所有示例都是这种写法。上面用 `window.axon` 只是为了不开打包工具也能跑。
+页面里改成 `import { Axon, AxonInit } from "axon-gui";` 即可。官方模板都是这么写的。
 :::
 
 ## 下一步
 
-- [调用 Python 方法](/examples/call)：参数、关键字参数、async、超时、异常
-- [读写 Python 属性](/examples/property)：属性怎么双向同步
-- [从 Python 调 JS](/examples/py-to-js)：反方向的调用
+- [调用 Python / Rust 方法](/examples/call)：参数、关键字参数、超时、异常
+- [读写属性](/examples/property)：属性怎么双向同步
+- [从宿主调 JS](/examples/py-to-js)：反方向的调用
 - [事件](/examples/event)：不等返回值的那种通知
+- [宿主能力矩阵](/guide/hosts)：三种宿主各自支持什么
 - [架构与消息流](/guide/architecture)：一次调用到底经过了什么

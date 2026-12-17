@@ -8,12 +8,12 @@
 
 | 方向 | 发送方 | 接收方 |
 | --- | --- | --- |
-| JS → Python | `AxonEvent.dispatchPYEvent({ type, args })` | `AxonEvent.add_listener(type, fn)` |
-| Python → JS | `AxonEvent.dispatch_js_event(web, type, args)` | `AxonEvent.addListener(type, fn)` |
+| JS → 宿主 | `AxonEvent.dispatchPYEvent({ type, args })` | Python：`AxonEvent.add_listener(type, fn)`（Rust 暂无公共订阅 API，见下） |
+| 宿主 → JS | Python：`AxonEvent.dispatch_js_event(web, type, args)`；Rust：`js::call("AxonEvent", "dispatchEvent", …)` | `AxonEvent.addListener(type, fn)` |
 
-窗口之间的广播（`AxonCross.emit`）也是 Python → JS 方向，见[跨窗口交互](/examples/multi-window)。
+窗口之间的广播（`AxonCross.emit`）也是宿主 → JS 方向，见[跨窗口交互](/examples/multi-window)。宿主侧代码分 Python / Rust 两档，网页侧三种宿主通用。
 
-## 方向一：JS 发 → Python 收
+## 方向一：JS → 宿主
 
 ```javascript [app.js]
 import { AxonEvent } from "axon-gui";
@@ -21,6 +21,9 @@ import { AxonEvent } from "axon-gui";
 // 只负责发：事件名 + 参数数组
 AxonEvent.dispatchPYEvent({ type: "demo:pong", args: [1, 2, 3] });   // [!code highlight]
 ```
+
+<LangTabs>
+<template #python>
 
 ```python [controller.py]
 import threading
@@ -41,25 +44,53 @@ class DemoController:
             self.pong_log.append(list(args))
 ```
 
+</template>
+<template #rust>
+
+Tauri 宿主暂不支持用户侧订阅 `AxonEvent.dispatchPYEvent`：宿主内建的 `AxonEvent` 控制器只负责测试总线（记录收到的 `dispatch_event`），Rust SDK 没有 `add_listener` 的对应 API。需要 JS → 宿主事件时请用 Python 宿主；Tauri 上可以反过来由 JS 直接调你的 Rust 控制器方法（`await Axon.Greeter.onPong(1, 2, 3)`），效果等价且能带返回值。
+
+</template>
+</LangTabs>
+
 <LiveDemo id="eventJsToPy" />
 
-监听器在工作线程里执行，**不要在里面做耗时操作**——要干活就丢队列或者用 `AxonMagicGUI.run` 回主线程。
+Python 的监听器在工作线程里执行，**不要在里面做耗时操作**——要干活就丢队列或者用 `AxonMagicGUI.run` 回主线程。
 
-## 方向二：Python 发 → JS 收
+## 方向二：宿主 → JS
+
+<LangTabs>
+<template #python>
 
 ```python [controller.py]
 from axon import AxonEvent
 
 # 只负责发：发给哪个窗口、事件名、参数
-AxonEvent.dispatch_js_event("MainView", "demo:event", ["hello from python"])   // [!code highlight]
+AxonEvent.dispatch_js_event("MainView", "demo:event", ["hello from python"])   # [!code highlight]
 ```
+
+Python 的 `dispatch_js_event(web, type, args)`：第三个参数是一个列表，列表元素就是 JS 监听器收到的参数。
+
+</template>
+<template #rust>
+
+```rust [src-tauri/src/main.rs]
+use axon_controller::js;
+use serde_json::json;
+
+// 只负责发：发给哪个窗口、事件名、参数（发到 JS 侧的 AxonEvent.dispatchEvent）
+js::call("AxonEvent", "dispatchEvent", vec![json!("demo:event"), json!("hello from rust")], 5000)
+    .map_err(|e| axon_controller::InvokeError::typed("JSRuntimeError", e))?;
+```
+
+</template>
+</LangTabs>
 
 ```javascript [app.js]
 import { AxonEvent } from "axon-gui";
 
 // 只负责收
 function onEvent(text) {
-  console.log("Python 说:", text);
+  console.log("宿主说:", text);
 }
 AxonEvent.addListener("demo:event", onEvent);                    // [!code highlight]
 ```
@@ -70,6 +101,9 @@ AxonEvent.addListener("demo:event", onEvent);                    // [!code highl
 
 一次性调用会一直等到结束；想让界面先看到中间状态，就在长任务里推事件：
 
+<LangTabs>
+<template #python>
+
 ```python [controller.py]
 def stream(self, count: int = 4) -> dict:
     for i in range(count):
@@ -79,6 +113,31 @@ def stream(self, count: int = 4) -> dict:
         time.sleep(0.15)
     return {"done": count}
 ```
+
+</template>
+<template #rust>
+
+```rust [src-tauri/src/main.rs]
+use axon_controller::js;
+use serde_json::json;
+
+#[axon]
+fn stream(&self, count: i64) -> serde_json::Value {
+    for i in 0..count {
+        let _ = js::call(
+            "AxonEvent",
+            "dispatchEvent",
+            vec![json!("demo:progress"), json!({"step": i + 1, "total": count})],
+            5000,
+        );
+        std::thread::sleep(std::time::Duration::from_millis(150));
+    }
+    json!({"done": count})
+}
+```
+
+</template>
+</LangTabs>
 
 ```javascript [app.js]
 AxonEvent.addListener("demo:progress", ({ step, total }) => {
@@ -102,10 +161,9 @@ AxonEvent.removeListener("demo:progress", onProgress);
 
 Python 侧对应 `AxonEvent.remove_listener(type, fn)` 与 `AxonEvent.remove_all_listeners(type)`。
 
-## Qt 内置事件
+## 宿主内置事件
 
-窗口本身也会发事件（`loadFinished`、`contextMenu`、`dragEnter`、`dragMove`、`drop`、`dragLeave`、`hide`、`show`），
-用法和自定义事件一样，接收方都在 JS：
+窗口本身也会发事件（各宿主支持的事件见[宿主能力矩阵](/guide/hosts#事件)，如 `loadFailed`、`windowClosed`、`windowCloseRequested`、`windowState`；Qt 与 pywebview 还提供页面级事件 `loadFinished`、`contextMenu`、`dragEnter`、`dragMove`、`drop`、`dragLeave`、`hide`、`show`），用法和自定义事件一样，接收方都在 JS：
 
 ```javascript [app.js]
 AxonEvent.addListener("loadFinished", () => console.log("页面加载完成"));
@@ -115,7 +173,7 @@ AxonEvent.addListener("loadFinished", () => console.log("页面加载完成"));
 
 ## 悬停看类型
 
-`addListener()` 返回退订函数，回调参数就是 `dispatchPYEvent` 带过来的值。
+`addListener()` 返回退订函数，回调参数就是发送方带过来的值。
 
 ```ts twoslash
 import { AxonEvent } from "axon-gui";
@@ -129,7 +187,7 @@ off();
 
 ## 要点
 
-- **两个方向两套 API**：`dispatchPYEvent` 是 JS 发，`dispatch_js_event` / `AxonCross.emit` 是 Python 发；
+- **两个方向两套 API**：`dispatchPYEvent` 是 JS 发，`dispatch_js_event` / `AxonCross.emit`（Python）与 `js::call("AxonEvent", "dispatchEvent", …)`（Rust）是宿主发；
 - 事件名两端必须一字不差（`demo:pong` ≠ `demo:Pong`）；
 - 参数只能是 JSON 能表示的东西；
 - 监听器里别做耗时操作，也别抛异常（会只打日志，不会传回发送方）。

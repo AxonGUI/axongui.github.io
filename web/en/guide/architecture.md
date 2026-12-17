@@ -5,7 +5,7 @@ One page to explain where a call starts, what it goes through, and where it ends
 ## There is exactly one channel
 
 ```text [message flow]
-web page (Vue / HTML)                      python process
+web page (Vue / HTML)                      host process (Python / Rust)
 +-------------------------+                +-------------------------+
 | await Axon.Xxx.method() |                | Xxx.method(...)         |
 | Axon.Calc.value = 42    |--AxonJSCall--> | setVar / getVar         |
@@ -13,14 +13,16 @@ web page (Vue / HTML)                      python process
 | AxonStore.get("k")      |<--AxonPYCall-- | AxonEvent               |
 +-------------------------+                +-------------------------+
              \                                          /
-              +------- QWebChannel (Qt built-in) -------+
+              +---- host transport (QWebChannel / WebView / IPC) ----+
                       args are JSON
 ```
 
-The left side is a web page (Vue, React, or plain hand-written HTML); the right side is the Python
-process. Both live inside the same `AxonGUI` window. The two routes point in opposite directions:
-`AxonJSCall` goes from the page to Python, `AxonPYCall` goes from Python to the page. Both ride on the
-QWebChannel that ships with Qt WebEngine, and arguments and return values are JSON.
+The left side is a web page (Vue, React, or plain hand-written HTML); the right side is the host process
+(Python or Rust). Both live inside the same host window. The two routes point in opposite directions:
+`AxonJSCall` goes from the page to the host, `AxonPYCall` goes from the host to the page. Both ride on the
+host transport — QWebChannel for PySide6, the system WebView bridge for pywebview, IPC for the Tauri host.
+Arguments and return values are JSON, and all three hosts expose the same message semantics (see the
+[host capability matrix](/en/guide/hosts)).
 
 | Channel | Direction | Used for |
 | --- | --- | --- |
@@ -57,7 +59,8 @@ Methods run off the UI thread, so they do not freeze the window — but be caref
 | `fn` passed to `AxonMagicGUI.run(fn)` | the Qt main thread |
 
 When you need to touch Qt widgets (dialogs, window changes, any QWidget), use `AxonMagicGUI` — see
-[Magic window](/en/examples/magicgui).
+[Magic window](/en/examples/magicgui). `AxonMagicGUI` exists on the PySide6 host only; the pywebview /
+Tauri host side has no Qt main thread to return to — see the [host capability matrix](/en/guide/hosts).
 
 ## How properties, events and Store travel
 
@@ -75,18 +78,18 @@ When you need to touch Qt widgets (dialogs, window changes, any QWidget), use `A
 
 Right after the page loads the channel does not exist yet, so:
 
-1. Python creates `AxonGUI`, registers the channel objects first, then loads the page.
-2. The page runs `await AxonInit()`, QWebChannel connects, and it receives `{connected: true}`.
-3. JS tells Python "I am ready"; only then does Python dispatch the `loadFinished` event.
+1. The host creates the window (PySide6: `AxonGUI`; pywebview: `PyWebviewHost`; Tauri: `builder`), registers the channel objects first, then loads the page.
+2. The page runs `await AxonInit()`, the host transport connects, and it receives `{connected: true}`.
+3. JS tells the host "I am ready"; only then does the host dispatch the `loadFinished` event.
 4. From that point the two sides can call each other freely.
 
 That is also why the `loadFinished` event is never lost: it is dispatched after JS checks in. With no
-Python backend, `AxonInit()` returns `{connected: false, reason: "no-qt-transport"}` and the page can
+host backend, `AxonInit()` returns `{connected: false, reason: "no-qt-transport"}` and the page can
 degrade into a plain website — see [Dual mode](/en/projects/dual-mode).
 
 ## Multiple windows
 
-- One `AxonGUI("name", url)` is one window, and the name is unique inside the process.
+- One window (PySide6: `AxonGUI("name", url)`; pywebview: `host.open_window("name", url)`; Tauri windows are created by the host) has one window name, unique inside the process.
 - A controller is registered under a window name (`@AxonController("MainView")`) and is only reachable
   from that window; omit the name to expose it to every window.
 - `AxonStore` and `AxonEvent` are process-wide and work across windows. To reach every window at once

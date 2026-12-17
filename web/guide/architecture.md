@@ -5,7 +5,7 @@
 ## 全局只有一条通道
 
 ```text [消息流]
-web page (Vue / HTML)                      python process
+web page (Vue / HTML)                      host process (Python / Rust)
 +-------------------------+                +-------------------------+
 | await Axon.Xxx.method() |                | Xxx.method(...)         |
 | Axon.Calc.value = 42    |--AxonJSCall--> | setVar / getVar         |
@@ -13,13 +13,14 @@ web page (Vue / HTML)                      python process
 | AxonStore.get("k")      |<--AxonPYCall-- | AxonEvent               |
 +-------------------------+                +-------------------------+
              \                                          /
-              +------- QWebChannel (Qt built-in) -------+
+              +---- host transport (QWebChannel / WebView / IPC) ----+
                       args are JSON
 ```
 
-左边是网页（Vue、React 或者一个手写 HTML 页面），右边是 Python 进程，都在同一个 `AxonGUI` 窗口里。
-两条路由方向相反：`AxonJSCall` 由网页发往 Python，`AxonPYCall` 由 Python 发往网页；它们都跑在
-Qt WebEngine 自带的 QWebChannel 上，参数与返回值走 JSON 序列化。
+左边是网页（Vue、React 或者一个手写 HTML 页面），右边是宿主进程（Python 或 Rust），都在同一个宿主窗口里。
+两条路由方向相反：`AxonJSCall` 由网页发往宿主，`AxonPYCall` 由宿主发往网页；它们都跑在宿主通道上——
+PySide6 是 Qt WebEngine 的 QWebChannel，pywebview 是系统 WebView 的桥，Tauri 是 Rust 宿主的 IPC。
+参数与返回值走 JSON 序列化，三套宿主对外是同一套消息语义（见[宿主能力矩阵](/guide/hosts)）。
 
 两条路由的分工：
 
@@ -56,6 +57,7 @@ await Axon.DemoController.add(2, 3);
 | `AxonMagicGUI.run(fn)` 里的 `fn` | Qt 主线程 |
 
 需要碰 Qt 控件（弹窗、改窗口、动 QWidget）时用 `AxonMagicGUI`，见[魔法窗口](/examples/magicgui)。
+`AxonMagicGUI` 只在 PySide6 宿主上有；pywebview / Tauri 宿主侧没有 Qt 主线程可回，差异见[宿主能力矩阵](/guide/hosts)。
 
 ## 属性、事件、Store 分别怎么走
 
@@ -73,15 +75,15 @@ await Axon.DemoController.add(2, 3);
 
 页面刚加载时通道还没建好，所以：
 
-1. Python 侧创建 `AxonGUI`，先注册通道对象，再加载页面。
-2. 页面里 `await AxonInit()`，QWebChannel 连上，拿到 `{connected: true}`。
-3. JS 侧告诉 Python「我好了」，Python 这才派发 `loadFinished` 事件。
+1. 宿主侧创建窗口（PySide6 是 `AxonGUI`，pywebview 是 `PyWebviewHost`，Tauri 是 `builder`），先注册通道对象，再加载页面。
+2. 页面里 `await AxonInit()`，宿主通道连上，拿到 `{connected: true}`。
+3. JS 侧告诉宿主「我好了」，宿主这才派发 `loadFinished` 事件。
 4. 之后两端可以随意互调。
 
-这也解释了为什么 `loadFinished` 事件不会漏：它等 JS 报到之后才发。没连上 Python 时 `AxonInit()` 返回 `{connected: false, reason: "no-qt-transport"}`，页面可以据此退化成普通网页（见[双模式](/projects/dual-mode)）。
+这也解释了为什么 `loadFinished` 事件不会漏：它等 JS 报到之后才发。没连上宿主时 `AxonInit()` 返回 `{connected: false, reason: "no-qt-transport"}`，页面可以据此退化成普通网页（见[双模式](/projects/dual-mode)）。
 
 ## 多窗口
 
-- 一个 `AxonGUI("名字", url)` 就是一个窗口，名字在进程内唯一。
+- 一个窗口（PySide6 的 `AxonGUI("名字", url)`、pywebview 的 `host.open_window("名字", url)`；Tauri 的窗口由宿主创建）就是一个窗口名，名字在进程内唯一。
 - 控制器注册在某个窗口名下（`@AxonController("MainView")`），只在该窗口可用；不写窗口名则对所有窗口可用。
 - `AxonStore` 和 `AxonEvent` 是进程级的，天然跨窗口；要给所有窗口发消息用 `Axon.broadcast`，见[广播](/examples/broadcast)。

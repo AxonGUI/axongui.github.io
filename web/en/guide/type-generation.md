@@ -131,7 +131,13 @@ It needs a Python environment and builds should not. The plugin only attaches to
 generated file, and CI catches drift with `--check`.
 :::
 
-All three official templates (Vue / React / Angular) ship `npm run types` and `npm run types:check`.
+The six framework templates on PySide6 and pywebview (Vue / React / Angular) ship `npm run types` and
+`npm run types:check`.
+
+pywebview-vanilla is a plain TypeScript template and has no such script. The three Tauri templates write
+their controllers in Rust: `axon-gui types` only scans Python controllers and frontend controllers, it
+**does not read Rust** — the template's `web/src/axon.generated.ts` is an example; edit it by hand to
+match your `#[axon_controller::controller]` types.
 
 ## Reverse direction: calling frontend code from Python
 

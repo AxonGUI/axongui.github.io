@@ -2,13 +2,16 @@
 
 <span class="channel-tag">both directions</span>
 
-One key/value table shared by both sides. JS writes it and Python can read it; Python changes it and JS
+One key/value table shared by the host and the page. JS writes it and the host can read it; the host changes it and JS
 sees the change.
 
 It is meant for state both sides need: the current user, the selected item, settings. **Reads hit a local
 cache, only writes send a message**, which is why reading is a synchronous `get()` with no round trip.
 
-## Python side
+## Host side
+
+<LangTabs>
+<template #python>
 
 ```python [controller.py]
 from axon import AxonStore
@@ -26,6 +29,18 @@ store.prop("theme").set("dark")
 print(store.prop("theme").value)
 ```
 
+The Python tab applies to both PySide6 and pywebview.
+
+</template>
+<template #rust>
+
+The Tauri host keeps a store table under the same `__AxonStore_<id>__` controller name, but the Rust SDK
+does not expose a host-side read/write API yet. `AxonStore` on the JS side keeps working; to take part
+from the host side use a Python host, or route it through a Rust controller method / property.
+
+</template>
+</LangTabs>
+
 ## JS side
 
 ```js twoslash [app.js]
@@ -36,12 +51,12 @@ const WEB = "MainView";
 // ---cut---
 import { AxonStore } from "axon-gui";
 
-const store = new AxonStore("docs-store");   // the name must match the Python side
+const store = new AxonStore("docs-store");   // the name must match the host side
 
-store.set("user", "travis");                 // write: synchronised to Python
+store.set("user", "travis");                 // write: synchronised to the host
 store.get("user").get();                     // read: local cache
 
-// after Python writes, reading sees its value
+// after the host writes, reading sees its value
 const theme = store.get("theme").get();
 ```
 
@@ -56,6 +71,17 @@ const theme = store.get("theme").get();
 
 So "both sides agree" comes from each side calling `set`, not from automatic two-way sync: whichever side
 wrote last wins for that key.
+
+## Hover to see return types
+
+The type argument of `store.get<T>()` flows through to the return value — hover `count` to see it:
+
+```ts twoslash
+import { AxonStore } from "axon-gui";
+
+const store = new AxonStore("docs-store", false);
+const count = store.get<number>("counter");
+```
 
 ## Key points
 

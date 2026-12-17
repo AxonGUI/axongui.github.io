@@ -1,6 +1,6 @@
 # 大块数据：文件、图片、二进制
 
-通道适合传「小、结构化、要立刻处理」的数据。反过来，**图片、PDF、视频、导出文件、几 MB 的日志**这类东西，走通道要先 base64（体积 +33%）、再塞进 JSON、两端各复制一遍。Axon 的做法是：Python 把字节登记成一个 URL，浏览器自己去取，数据完全不经过通道。
+通道适合传「小、结构化、要立刻处理」的数据。反过来，**图片、PDF、视频、导出文件、几 MB 的日志**这类东西，走通道要先 base64（体积 +33%）、再塞进 JSON、两端各复制一遍。Axon 的做法是：宿主把字节登记成一个 URL，页面自己去取，数据完全不经过通道。
 
 | | 走通道 | 走 `axon://` URL |
 | --- | --- | --- |
@@ -9,7 +9,10 @@
 | 视频 | 基本不可行 | `<video src>` 可用（拖动进度条暂不支持） |
 | 前端写法 | 先 `await` 拿数据再转 blob | 直接把 URL 给 `src` / `fetch` |
 
-## Python 侧
+## 宿主侧
+
+<LangTabs>
+<template #python>
 
 ```python [controller/Report.py]
 from axon import AxonAsset, AxonController
@@ -27,7 +30,7 @@ class Report:
         return AxonAsset.release(url)                # 用完释放，不释放也能用到进程结束
 ```
 
-三个函数：
+Python 档在 PySide6 与 pywebview 上通用。
 
 | 函数 | 说明 |
 | --- | --- |
@@ -37,7 +40,61 @@ class Report:
 
 只保留类方法：`AxonAsset.from_bytes(...)` / `AxonAsset.from_file(...)`（早期版本还有模块级别名，已删除）。
 
+</template>
+<template #rust>
+
+Tauri 宿主提供 `axon_tauri_host::assets`，同样是「登记字节 → URL」，URL 也形如 `axon://asset/<token>/<文件名>`。
+
+```rust [src-tauri/src/main.rs]
+use axon_tauri_host::assets;
+
+#[axon_controller::controller]
+impl Report {
+    #[axon]
+    fn chart_url(&self) -> String {
+        let png: Vec<u8> = build_chart_png();              // 你自己的 bytes
+        assets::from_bytes(png, "chart.png")               // → axon://asset/<token>/chart.png
+    }
+
+    #[axon]
+    fn export_url(&self) -> String {
+        assets::from_file("/tmp/report.pdf".into())        // 文件不进内存
+    }
+
+    #[axon]
+    fn drop(&self, url: String) -> bool {
+        assets::release(&url)                              // 用完释放
+    }
+}
+```
+
+| 函数 | 说明 |
+| --- | --- |
+| `assets::from_bytes(data: Vec<u8>, name: &str) -> String` | 内存字节 → URL；MIME 按扩展名猜（png/jpg/svg/txt/html/js/json，其余 `application/octet-stream`） |
+| `assets::from_file(path: PathBuf) -> String` | 本地文件 → URL（请求时才读） |
+| `assets::release(&url) -> bool` / `assets::count() -> usize` | 释放 / 当前数量 |
+
+Tauri 的资产表没有 TTL 与总量预算（Python 侧有）；要省内存就自己 `release`。
+
+</template>
+</LangTabs>
+
 URL 形如 `axon://asset/<token>/<文件名>`：token 决定内容，文件名只影响 `Content-Type` 和下载时的默认名。
+
+<LangTabs>
+<template #python>
+
+`<LiveDemo id="asset" />
+
+Python 生成 2 MB 二进制登记成 URL，前端 `fetch` 回来：上面这条消息流里能看到 URL、字节数和耗时——数据没有经过通道。
+
+</template>
+<template #rust>
+
+Tauri 侧 `assets::from_bytes` 登记 2 MB 二进制后，页面用同样的 `fetch` 取回；`Range` 由 Tauri 协议处理（见下）。
+
+</template>
+</LangTabs>
 
 ## JS 侧
 
@@ -88,21 +145,24 @@ Python 生成 2 MB 二进制登记成 URL，前端 `fetch` 回来：上面这条
 ## 要注意的
 
 ::: info 什么时候释放
-不用管，默认自动回收：**空闲 10 分钟**没被取用的资产会清掉；字节总量超过 **256 MB** 时按「最久未用」淘汰
-（`from_file()` 的资产不占内存，只留一个路径）。要调：
+Python 档（PySide6 / pywebview）不用管，默认自动回收：**空闲 10 分钟**没被取用的资产会清掉；字节总量超过
+**256 MB** 时按「最久未用」淘汰（`from_file()` 的资产不占内存，只留一个路径）。要调：
 
 ```python
 AxonAsset.configure(ttl=300, budget=64 << 20)   # 秒 / 字节；<=0 表示不限
 AxonAsset.release(url)                          # 确实想立刻腾出来
 ```
+
+Tauri 的 `axon_tauri_host::assets` 不做自动回收（没有 TTL / 预算）：进程结束才整体释放，或自己调 `assets::release(&url)`。
 :::
 
-::: tip 支持 Range（视频能拖）
-`axon://` 支持分段请求：媒体栈发 `Range: bytes=…` 时，框架回 `206 Partial Content` + 正确的
-`Content-Range`，所以**视频拖动进度条、边下边播、断点续传都能用**。两点边界：
-
-- 多区间（`Range: bytes=0-99,200-299`）不实现 multipart；这种请求按整份内容回 `200`（RFC 允许）。
-- 越界区间（起点 ≥ 文件长度）直接拒掉，回 `400`——这是刻意的：放任 Qt 去 seek 越界位置会让渲染进程直接 abort。
+::: tip Range 支持随宿主不同
+- **PySide6**：Range 由 Qt / Chromium 处理，回 `206 Partial Content` + 正确的 `Content-Range`，所以**视频拖动进度条、
+  边下边播、断点续传都能用**；越界区间框架自己拦掉（让渲染进程 seek 越界会直接 abort）。
+- **Tauri**：自定义协议自己解析 `Range`，同样回 `206`；多区间（`Range: bytes=0-99,200-299`）不实现 multipart，
+  按整份回 `200`（RFC 允许）；越界区间回 `416`。
+- **pywebview**：没有自定义 scheme，资产挂在 `http://127.0.0.1:<port>/__axon_asset/<token>/<name>` 的本机 HTTP 上；
+  这个小服务不处理 `Range`，始终整份 `200` —— 图片和整文件下载没问题，**视频拖动暂不可用**。
 :::
 
 ::: tip 什么时候还是走通道

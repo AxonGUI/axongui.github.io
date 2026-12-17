@@ -1,4 +1,12 @@
-# Python 端 API
+# 宿主侧 API（Python / Rust）
+
+宿主侧写控制器、调前端用的 API。网页侧的 `Axon.*` 见 [网页侧 API](/api/javascript)。
+语义层在三套宿主上一致；宿主侧按语言分两种写法——PySide6 与 pywebview 都是 Python（同一套 `axon` 模块），
+Tauri 宿主是 Rust（`axon-controller` + `axon-tauri-host`）。
+
+<LangTabs>
+<template #python>
+
 
 ```python
 from axon import (
@@ -7,7 +15,7 @@ from axon import (
 )
 ```
 
-分发包名是 `axon-gui`，模块名是 `axon`。
+分发包名是 `axon-gui`，模块名是 `axon`。这里讲 Python 宿主：PySide6 与 pywebview 共用这套 `axon` 模块，控制器、事件、Store 与 `Axon(...)` 调前端在两个宿主上一致；`AxonGUI`、`AxonMagicGUI` 与崩溃恢复是 PySide6（Qt）专属，pywebview 宿主用 `PyWebviewHost` 开窗，见[宿主能力矩阵](/guide/hosts)。
 
 ## 类型
 
@@ -32,7 +40,7 @@ class CalcApi:
 calc = cast(CalcApi, Axon("MainView").Calc)
 ```
 
-## `AxonGUI` —— 窗口
+## `AxonGUI` —— 窗口（PySide6）
 
 ```python
 from PySide6.QtWidgets import QApplication
@@ -60,7 +68,7 @@ app.exec()
 
 页面加载完成且 JS 通道就绪后，会向页面派发 `loadFinished` 事件。
 
-### 崩溃之后
+### 崩溃之后（PySide6）
 
 渲染进程崩掉（窗口还在、页面进程没了）时，Axon 做三件事，而不是留一张白纸：
 
@@ -215,7 +223,7 @@ store.release()
 | `AxonStore.shared` | 进程级共享 store |
 | `release()` | 注销 |
 
-## `AxonMagicGUI` —— 回到 Qt 主线程
+## `AxonMagicGUI` —— 回到 Qt 主线程（PySide6）
 
 ```python
 from PySide6.QtWidgets import QApplication
@@ -286,8 +294,129 @@ AxonCross.emit_to("charts", "theme:changed", "dark")  # 一个窗口
 
 ## 自检
 
-仓库自带一套真 WebEngine 的断言（37 条，覆盖两条通道、store、事件、语法糖）：
+仓库自带一套真 WebEngine 的断言（PySide6 验证台 76 条，覆盖两条通道、store、事件、语法糖；pywebview 验证台 74 条，两条 Qt 专属的 `py/magic_gui*` 不适用）：
 
 ```bash
-core-py/.venv/bin/python core-py/tests/run_web_tests.py
+core-py/.venv/bin/python core-py/tests/run_web_tests.py                 # PySide6
+core-py/.venv/bin/python core-py/tests/run_web_tests.py --host pywebview  # pywebview
 ```
+
+其它批次：多窗口 37 条、崩溃与断线 20 条、`axon://` 媒体 11 条、宿主能力契约 4 条、pywebview 宿主 18 条；全部读数见[验证台读数](/notes/verified)。
+
+</template>
+<template #rust>
+
+Rust 宿主（Tauri）的宿主侧用两个 crate：`axon-controller`（控制器与调前端的桥）和 `axon-tauri-host`（Tauri 宿主壳）。
+两个都还没发到 crates.io，按官方 Tauri 模板的写法用 git 依赖（版本号与框架相同）：
+
+```toml [src-tauri/Cargo.toml]
+[dependencies]
+axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.15" }
+axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.15" }
+serde_json = "1"
+```
+
+## `builder` —— 建 Tauri 宿主
+
+```rust [src-tauri/src/main.rs]
+use std::path::PathBuf;
+use axon_tauri_host::builder;
+
+struct Greeter;
+
+#[axon_controller::controller]
+impl Greeter {
+    #[axon]
+    fn greet(&self, name: String) -> String {
+        format!("你好，{name}！")
+    }
+}
+
+fn main() {
+    let web_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../web/dist");
+    builder(vec![Box::new(Greeter)], web_root)
+        .run(tauri::generate_context!())
+        .expect("Tauri 启动失败");
+}
+```
+
+`builder(controllers, web_root)` 装上 Tauri 宿主自带的窗口与 `Axon.*` 基础（`Axon` / `AxonCross` / `AxonEvent`）、
+`axon://` 资源协议与托盘；`web_root` 是前端构建产物目录。窗口创建、关闭与几何由宿主管（Tauri 侧网页不能自行开窗），
+能力见[宿主能力矩阵](/guide/hosts)。环境变量 `AXON_REMOTE="命令 参数…"` 可挂一个进程外控制器
+（见[多语言控制器](/guide/remote-controllers)）。
+
+## 控制器 —— 让网页调用 Rust
+
+```rust
+use axon_controller as axon;
+
+struct Greeter;
+
+#[axon::controller]
+impl Greeter {
+    #[axon]
+    fn greet(&self, name: String) -> String {
+        format!("你好，{name}！")
+    }
+}
+```
+
+与 Python 的 `@AxonController` 同协议：
+
+| 约定 | Rust 写法 |
+| --- | --- |
+| 控制器名 | 类型名；JS 侧是 `Axon.<类型名>` |
+| 方法 | `#[axon]`；默认方法名，`#[axon(name = "...")]` 改名 |
+| 属性读 | `#[axon(get = "total")]` 标在 `fn total(&self) -> i32` 上 |
+| 属性写 | `#[axon(set = "total")]` 标在 `fn set_total(&mut self, value: i32)` 上 |
+| 参数 | `serde_json::from_value`，整数不收小数；关键字参数按参数名匹配 |
+| 返回值 | 需 `Serialize` |
+| 出错 | 返回 `Result<T, InvokeError>`；`InvokeError::typed("RangeError", "消息")` 指定给 JS 看的类型名 |
+| 执行 | 每次请求一个工作线程，同步方法不挡页面（`async fn` 暂不支持） |
+
+```rust
+#[axon]
+fn checked(&self, n: i32) -> Result<i32, axon::InvokeError> {
+    if n < 0 {
+        return Err(axon::InvokeError::typed("RangeError", "n 不能为负"));
+    }
+    Ok(n)
+}
+```
+
+JS 侧收到 `AxonRemoteError`（`message` 一行、`detail` 是远端错误细节）。
+
+## 调前端 —— `axon_controller::js`
+
+宿主侧也能反方向调网页。Tauri 宿主已装好回包桥，控制器线程里直接用 `axon_controller::js`：
+
+```rust
+use serde_json::json;
+
+let mirrored = axon_controller::js::call("DocsJS", "mirror", vec![json!({"a": 1})], 5_000)?;
+let value = axon_controller::js::get("DocsJS", "value", 5_000)?;
+axon_controller::js::set("DocsJS", "value", json!(99), 5_000)?;
+```
+
+| 函数 | 说明 |
+| --- | --- |
+| `js::call(controller_id, prop, args, timeout_ms)` | 调 JS 方法，阻塞到回包或超时 |
+| `js::call_with_kwargs(controller_id, prop, args, kwargs, timeout_ms)` | 带关键字参数的调用 |
+| `js::get(controller_id, prop, timeout_ms)` | 读 JS 属性 |
+| `js::set(controller_id, prop, value, timeout_ms)` | 写 JS 属性 |
+
+超时、回包解析失败或桥没装（非 Tauri 自建宿主）都返回 `Err(String)`。`js::call` 是阻塞调用，别在 Tauri 主线程里用。
+
+## 宿主侧没有的部分
+
+事件（`AxonEvent`）、Store（`AxonStore`）、跨窗口（`AxonCross`）和 `Axon.window()` 的窗口操作都由网页侧驱动：
+Rust 侧目前没有对应的宿主 API。网页发起的 `AxonEvent.dispatchPYEvent` 在 Tauri 宿主上可直接用，
+但 Rust 控制器没有向网页推事件的公开接口；外部控制器的事件推送也暂不转发。
+
+## 自检
+
+Rust 宿主验证台在框架仓库 `hosts/rust/tauri`（`AXON_VERIFY=1` 跑 53 条零跳过）；跨语言协议一致性套件见
+[多语言控制器](/guide/remote-controllers)。读数见[验证台读数](/notes/verified)。
+
+</template>
+</LangTabs>

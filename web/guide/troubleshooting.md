@@ -1,5 +1,7 @@
 # 窗口白屏、崩溃与加载失败怎么查
 
+> 本页以 PySide6 宿主（`AxonGUI`）为例：`win.last_load` / `win.last_crash` / `render_crashed` 是 PySide6 的窗口属性。pywebview 用 `host.last_load(name)` 与 `loadFailed` 事件（没有渲染进程崩溃事件），Tauri 用 `axon_last_load` 命令与 `loadFailed` 事件。差异见[宿主能力矩阵](/guide/hosts)。
+
 典型症状：窗口起来了但一片白、或者页面看着正常却一直「连不上」、或者调用永远不返回。
 
 先分清是**哪一步**出的问题，再动手查。Axon 把三件事分开记了：

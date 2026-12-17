@@ -2,33 +2,35 @@
 
 An Axon app has two halves:
 
-- **Python side**: an ordinary Python program that opens a window with `AxonGUI`.
-- **Web side**: an ordinary HTML/Vue page displayed in that window.
+- **Host side**: opens the window, hosts the page, and exposes your code to it. Pick one of three hosts: **PySide6** (Qt WebEngine), **pywebview** (system WebView), or **Tauri 2** (Rust host).
+- **Web side**: an ordinary HTML / Vue page displayed in the window. All three hosts share the same front-end `Axon` API — **the page code is identical**.
 
-The two sides call each other through the `Axon` object. Either install path below gets you a
-round trip from JS to Python in a few minutes. Take route one if you just want to see something
-working (the official template already has the runtimes, build and an example wired up); take
-route two if you want to wire it yourself or only need a plain HTML page.
+Pick your host's tab for the host-side quickstart below; the web side (shared by all hosts) follows the tabs. For what each host can do, see the [host capability matrix](/en/guide/hosts). New to Axon? Start with [What is Axon](/en/guide/what-is-axon).
+
+## Pick a host
+
+| Host | Window / WebView | Host-side code | Official templates |
+| --- | --- | --- | --- |
+| **PySide6** | Qt WebEngine | Python (`AxonGUI`) | `pyside6-vue` / `pyside6-react` / `pyside6-angular`, all support `--shell` |
+| **pywebview** | system WebView (WebKitGTK / WKWebView / WebView2) | Python (`PyWebviewHost`) | `pywebview-vanilla` / `pywebview-vue` / `pywebview-react` / `pywebview-angular` |
+| **Tauri 2** | system WebView (wry) | Rust (`axon-tauri-host`) | `tauri-vue` / `tauri-react` / `tauri-angular` |
+
+- Need the **broadest capability set** (tray, `AxonMagicGUI` back to the Qt main thread, the frameless `axon-shell` chrome)? → PySide6.
+- Need the **window to skip Qt WebEngine** (smaller, faster system WebView) but keep the host in Python? → pywebview (the aligned minimal set: no `tray`, no `window.drag` / `window.menu`, no `--shell`).
+- Need a **Rust host** and the smallest footprint? → Tauri (the window is created by the host: no `window.multi`, no frameless; has `axon://` + Range and tray; `window_control` is a 9-op minimal set).
 
 ## Prerequisites
 
-| Need | Notes |
-| --- | --- |
-| Python 3.12 / 3.13 / 3.14 / 3.15 | check with `python --version`. All four are **declared supported**: metadata says `>=3.12,<3.16` and CI runs real WebEngine on each (see [verification](/en/notes/verified)) |
-| Node.js 20+ | only needed to build the web side (Vue/TypeScript); a plain HTML page does not need it |
-| Extra Linux dependency | `sudo apt-get install -y libxkbfile1` (required by Qt WebEngine — without it `import axon` fails immediately) |
+| Need | When | Notes |
+| --- | --- | --- |
+| Python 3.12 / 3.13 / 3.14 / 3.15 | PySide6, pywebview | check with `python --version`. All four run real WebEngine in CI (metadata says `>=3.12,<3.16`, see [verification](/en/notes/verified)) |
+| Node.js 20+ | all three hosts (template front-end builds); a plain HTML page does not need it | |
+| Rust toolchain (`rustup`) | Tauri | check with `cargo --version` |
+| Linux system libraries | differs per host | each tab has its `apt-get` line (PySide6 needs `libxkbfile1`; pywebview needs the system WebKitGTK; Tauri needs `libwebkit2gtk-4.1-dev` etc.) |
 
-Platform support (each backed by a real-WebEngine run, see [verification notes](/en/notes/verified)):
+Platforms: Windows 10/11 x64, Linux x64, macOS (arm64 and x86_64) — all three hosts are supported. Verification coverage differs: PySide6 has current-tier verifier readings on Linux and both macOS architectures (the Windows real-machine reading is still at the 37-case 5.8.6 tier); pywebview runs the full verifier on Linux / macOS arm64 and a packaged WebView2 window on Windows; Tauri runs the 53-case verifier on Linux and a window smoke on all three platforms. All readings are in the [verification notes](/en/notes/verified).
 
-| System | Status |
-| --- | --- |
-| Windows 10/11 x64 | supported |
-| Linux x64 | supported (needs the extra dependency above) |
-| macOS arm64 (Apple Silicon) | supported (verified with a real window in CI) |
-| macOS x86_64 (Intel) | supported (verified with a real window in CI) |
-
-macOS builds are not signed or notarized yet; before opening the client downloaded from
-[Releases](https://github.com/AxonGUI/axongui.github.io/releases/latest), clear the quarantine flag:
+The macOS docs client is not signed or notarized yet; before opening the client downloaded from [Releases](https://github.com/AxonGUI/axongui.github.io/releases/latest), clear the quarantine flag:
 
 ```bash
 xattr -dr com.apple.quarantine AxonDocs
@@ -36,96 +38,70 @@ xattr -dr com.apple.quarantine AxonDocs
 
 Apps you build yourself with `pip install axon-gui` are not affected.
 
-## Route 1: generate a project from the official template (recommended)
+## Host side
 
-Four templates ship configured and ready for a real UI: **Vue 3**, **React 19**, **Angular 22**, and **pywebview** — the last one hosts the page in the system WebView (WebKitGTK / WKWebView / WebView2) instead of Qt: smaller and faster to start, same front-end code.
+<HostTabs>
+<template #pyside6>
 
-**The first step is still installing `axon-gui`** — the `init` command lives there and must be
-callable from any directory (installed globally, or in a standalone CLI environment such as
-`uv tool` / `pipx`), not only inside one project's virtualenv:
+**Official templates (recommended).** The `init` command comes from `axon-gui` and must be callable from any directory — install it once in a standalone environment:
 
-```bash
-# the command itself (pick one)
-uv tool install axon-gui        # recommended: isolated env, command available everywhere
-pipx install axon-gui           # same idea
-pip install --user axon-gui     # if you have neither uv nor pipx
-
-# step two: generate the project (any empty directory works)
-axon-gui init myapp
+```bash [terminal]
+uv tool install axon-gui      # or pipx install axon-gui / pip install --user axon-gui
 ```
 
-::: tip You only install it once
-`axon-gui init` vendors both runtimes (including the prebuilt `dist`) into `myapp/vendor/`, so the
-generated project no longer needs the `axon-gui` command, nor a clone of this repository.
+Then generate the project (the three PySide6 templates; Vue 3 by default):
 
-Want the **frameless window with a self-drawn title bar** (the VSCode-style chrome)? Generate the
-shell variant instead — it adds `axon-shell`, swaps `main.py` to `AxonShellWindow`, and ships a
-title bar marked with `data-axon-drag` plus the three window buttons. Restyle it freely; no Python
-changes needed.
+```bash [terminal]
+axon-gui init myapp                 # Vue 3 + Vite (default)
+axon-gui init myapp -t react        # React 19
+axon-gui init myapp -t angular      # Angular 22
+axon-gui init --list                # list all template ids
+```
 
-```bash
+`init` vendors both runtimes (including the prebuilt `dist`) into `myapp/vendor/`, so the generated project no longer needs the `axon-gui` command, nor a clone of this repository.
+
+Want the **frameless window with a self-drawn title bar** (the VSCode-style chrome)? Add `--shell` — it works with all three PySide6 templates:
+
+```bash [terminal]
 axon-gui init myapp --shell
 ```
 
-`--shell` works with the Qt templates (vue / react / angular) — pick any with `-t`. The pywebview template has no `--shell`: its window is already the native system WebView.
-
-Templates live in [AxonGUI/templates](https://github.com/AxonGUI/templates) and evolve independently of the framework; the CLI reads its `main` branch and both repos run their own build + contract tests in CI.
+It adds `axon-shell`, swaps `main.py` to `AxonShellWindow`, and ships a title bar marked with `data-axon-drag` plus the three window buttons. Restyle it freely; no Python changes needed.
 
 What you get:
 
-```text
+```text [generated layout]
 myapp/
 ├── main.py                  # window entry point, local static server already wired
 ├── pyproject.toml           # depends on axon-gui (pointing at the vendored vendor/axon-py)
 ├── controller/
-│   └── JSCallPY.py          # example controller: receives JS calls and prints the arguments
+│   └── Greeter.py           # example controller: Axon.Greeter.greet("Axon") calls it
 ├── vendor/
-│   ├── axon-py/             # Python runtime (travels with the project, no global install)
-│   └── axon-core/           # web runtime (prebuilt dist, npm consumes it directly)
+│   ├── axon-py/             # Python runtime (travels with the project)
+│   └── axon-core/           # web runtime (prebuilt dist)
 └── web/
-    └── src/components/JSCallPY.vue   # example component: calls the controller above
+    └── src/components/JSCallPY.vue   # example component calling the controller above
 ```
 
-Then three commands:
+Three commands to run it:
 
-```bash
+```bash [terminal]
 cd myapp
-uv sync                                          # Python deps (the vendored vendor/axon-py)
-cd web && npm install && npm run build   # build the frontend
+uv sync                                  # Python deps (the vendored vendor/axon-py)
+cd web && npm install && npm run build   # build the frontend (Angular outputs to dist/browser)
 cd ../.. && python main.py
 ```
 
-The runtimes are vendored into the project (`vendor/axon-py`, `vendor/axon-core`), so nothing here
-needs a clone of this repository or a source build — `uv sync` installs the copy that ships with
-the project.
+Click the button in the page: the Python console prints `-----JSCallPYController-onCall- count 1-----` and the page shows the text Python returned. While working on the frontend, use Vite's HMR instead of rebuilding:
 
-Click the button in the window: the Python console prints
-`-----JSCallPYController-onCall- count 1-----` and the page shows the text Python returned.
-
-While working on the frontend you do not need to rebuild each time — use Vite's HMR:
-
-```bash
+```bash [terminal]
 cd web && npm run dev       # port 5173
-WEB_ENV=dev python main.py          # the window connects to 5173
+WEB_ENV=dev python main.py  # the window connects to 5173
 ```
 
-## Route 2: install from PyPI / npm
+**Hand-wired minimal project** (no template): `pip install axon-gui` installs PySide6 and the `axon` package; on Linux also run `sudo apt-get install -y libxkbfile1` (Qt WebEngine runtime). Put this `main.py` next to the `index.html` from the web-side section:
 
-```bash
-pip install axon-gui      # Python side
-npm install axon-gui      # web side (a plain HTML page can skip npm, see below)
-```
-
-::: tip Versions
-`axon-gui` is on [PyPI](https://pypi.org/project/axon-gui/). The npm package is the web runtime and
-versions independently: **5.4.0** on PyPI, **1.1.2** on npm.
-:::
-
-Once installed, the smallest working project is two files.
-
-### `main.py` — the Python side
-
-```python
+```python [main.py]
 import sys
 from pathlib import Path
 
@@ -135,9 +111,9 @@ from axon import AxonController, AxonGUI
 
 HERE = Path(__file__).resolve().parent
 
-@AxonController("MainView")            # register for the window named MainView
+@AxonController("MainView")          # register for the window named MainView
 class Greeter:
-    def greet(self, name: str) -> str:  # plain method; the return value goes back to JS
+    def greet(self, name: str) -> str:   # plain method; the return value goes back to JS
         return f"Hello, {name}!"
 
 def main() -> int:
@@ -151,32 +127,197 @@ if __name__ == "__main__":
     raise SystemExit(main())
 ```
 
-Only three lines matter: `@AxonController("MainView")` registers the class for the window,
-`AxonGUI("MainView", url)` creates the window, and methods are written as usual.
+Only three lines matter: `@AxonController("MainView")` registers the class for this window, `AxonGUI("MainView", url)` creates the window, and methods are written as usual. Run it with `python main.py`.
 
-### `index.html` — the web side
+</template>
+<template #pywebview>
 
-```html
+**Official templates (recommended).** First install `axon-gui` (the `init` command lives there; standalone environment, install once):
+
+```bash [terminal]
+uv tool install axon-gui      # or pipx install axon-gui / pip install --user axon-gui
+```
+
+pywebview has four templates (the window is opened by the system WebView, never through Qt WebEngine):
+
+```bash [terminal]
+axon-gui init myapp -t pywebview             # vanilla TS + Vite (no framework)
+axon-gui init myapp -t pywebview-vue         # Vue 3
+axon-gui init myapp -t pywebview-react       # React 19
+axon-gui init myapp -t pywebview-angular     # Angular 22
+axon-gui init --list                         # list all template ids
+```
+
+On Linux, install the system WebKitGTK and PyGObject first (`pywebview` opens windows through them):
+
+```bash [terminal]
+sudo apt-get install -y python3-gi gir1.2-webkit2-4.1
+```
+
+`init` vendors the Python and web runtimes into `myapp/vendor/` and adds `pywebview>=6.2` to `pyproject.toml`. The layout matches the PySide6 templates (`main.py` / `controller/` / `web/` / `vendor/`); only `main.py` uses `PyWebviewHost`, and there is no `--shell` (the window already is the system WebView — no `axon-shell` form):
+
+```python [main.py]
+import webview
+
+from axon.hosts.pywebview import PyWebviewHost
+
+import controller  # ensure the decorators run and register @AxonController
+
+def create_host() -> PyWebviewHost:
+    host = PyWebviewHost()
+    host.register_controller(controller.Greeter())
+    return host
+
+def main() -> int:
+    url = ...  # local static server address, already wired in the template
+    host = create_host()
+    host.open_window("MainView", url, {"frameless": False})
+    webview.start(debug=False)
+    return 0
+```
+
+Three commands to run it:
+
+```bash [terminal]
+cd myapp
+uv sync                                      # installs axon-gui and pywebview>=6.2
+cd web && npm install && npm run build       # build the frontend
+cd ../.. && python main.py
+```
+
+While working on the frontend, use Vite's HMR:
+
+```bash [terminal]
+cd web && npm run dev       # port 5173
+WEB_ENV=dev python main.py  # the window connects to 5173
+```
+
+**Hand-wired minimal project**: `pip install axon-gui pywebview` plus the Linux system packages above. `main.py` uses `PyWebviewHost` instead of `AxonGUI`; the web-side `index.html` is exactly the same as for the other hosts:
+
+```python [main.py]
+import functools
+import http.server
+import threading
+from pathlib import Path
+
+import webview
+
+from axon import AxonController
+from axon.hosts.pywebview import PyWebviewHost
+
+HERE = Path(__file__).resolve().parent
+
+@AxonController("MainView")
+class Greeter:
+    def greet(self, name: str) -> str:
+        return f"Hello, {name}!"
+
+def main() -> int:
+    httpd = http.server.ThreadingHTTPServer(
+        ("127.0.0.1", 0),
+        functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(HERE)),
+    )
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+    host = PyWebviewHost()
+    host.register_controller(Greeter())
+    host.open_window("MainView", f"http://127.0.0.1:{httpd.server_address[1]}/index.html")
+    webview.start()
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+```
+
+Run it with `python main.py`. Note that `axon-gui` itself still depends on PySide6 (`pip install axon-gui` installs PySide6 too); "no Qt" for pywebview means the window and WebView do not go through Qt WebEngine.
+
+</template>
+<template #tauri>
+
+A Tauri 2 host is a Rust process (`axon-tauri-host`); controllers are written in `src-tauri/` with `#[axon_controller::controller]`. `axon-gui init` currently generates Python-host projects only; the Tauri templates live in [AxonGUI/templates](https://github.com/AxonGUI/templates) — clone it and use them from there:
+
+```bash [terminal]
+git clone https://github.com/AxonGUI/templates.git
+cd templates/tauri-vue        # or tauri-react / tauri-angular
+```
+
+You need a Rust toolchain (`rustup`) and the platform build dependencies. On Linux (Ubuntu):
+
+```bash [terminal]
+sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev \
+  libappindicator3-dev librsvg2-dev patchelf
+```
+
+The entry point of all three templates is `src-tauri/src/main.rs`:
+
+```rust [main.rs]
+use std::path::PathBuf;
+
+use axon_tauri_host::builder;
+
+struct Greeter;
+
+#[axon_controller::controller]
+impl Greeter {
+    #[axon]
+    fn greet(&self, name: String) -> String {
+        format!("Hello, {name}!")
+    }
+}
+
+fn main() {
+    let web_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../web/dist");
+    builder(vec![Box::new(Greeter)], web_root)
+        .run(tauri::generate_context!())
+        .expect("Tauri failed to start");
+}
+```
+
+`src-tauri/Cargo.toml` pulls `axon-tauri-host` and `axon-controller` from git (the templates pin the framework tag):
+
+```toml [Cargo.toml]
+[dependencies]
+axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.15", package = "axon-tauri-host" }
+axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.15", package = "axon-controller" }
+```
+
+Build the frontend, then run the Rust host (the first run downloads and compiles Tauri dependencies):
+
+```bash [terminal]
+cd web && npm install && npm run build
+cd ../src-tauri && cargo run --release
+```
+
+Note: Rust controller methods are synchronous (each call runs on a host worker thread, never blocking the page); `async fn` controller methods are not supported by the Rust SDK yet. Controllers in Node / Go / C# can run out-of-process — see [multi-language controllers](/en/guide/remote-controllers); the Rust controller macro is documented in [Rust controllers](/en/guide/controllers/rust).
+
+</template>
+</HostTabs>
+
+## Web side
+
+All three hosts use the same `Axon` front-end API: after the `await AxonInit()` handshake, `await Axon.<Controller>.<method>(...)` calls host-side code. The page never needs to know which host opened the window. Minimal example (sits next to the `main.py` from any host tab as `index.html`; with a bundler replace `window.axon` by `import { Axon, AxonInit } from "axon-gui"`):
+
+```html [index.html]
 <!doctype html>
 <html lang="en">
   <head><meta charset="utf-8" /><title>Hello Axon</title></head>
   <body>
     <h1>Hello Axon</h1>
-    <button id="run">Call Python</button>
+    <button id="run">Call the host</button>
     <pre id="out"></pre>
 
     <script src="./node_modules/axon-gui/dist/axon.umd.cjs"></script>
     <script>
       const { Axon, AxonInit } = window.axon;
 
-      // connect once at startup (await; a plain <script> has no top-level await, so wrap it)
+      // connect once at startup (a plain <script> has no top-level await, so wrap it)
       (async () => {
         const status = await AxonInit();
         console.log("connected:", status.connected);
       })();
 
       document.getElementById("run").addEventListener("click", async () => {
-        // this single line calls Greeter.greet on the Python side
+        // one line calls Greeter.greet on the host; identical on all three hosts
         document.getElementById("out").textContent = await Axon.Greeter.greet("Axon");
       });
     </script>
@@ -184,24 +325,17 @@ Only three lines matter: `@AxonController("MainView")` registers the class for t
 </html>
 ```
 
-Run it:
-
-```bash
-python main.py
-```
-
-Click "Call Python" and the page shows `Hello, Axon!` — that sentence was computed in Python and
-sent back.
+Click "Call the host" and the page shows `Hello, Axon!` — that sentence was computed by your host code and sent back. Every example after this ([calling host methods](/en/examples/call), [properties](/en/examples/property), …) shows web-side code that is shared by all hosts; host-side code can be switched with the **Python / Rust** tabs at the top of the page.
 
 ::: tip With a bundler (Vite / webpack)
-Change the script to `import { Axon, AxonInit } from "axon-gui";` — every other example on this
-site uses that form. `window.axon` above exists only so the page works without a build step.
+Change the script to `import { Axon, AxonInit } from "axon-gui";` — that is what the official templates use.
 :::
 
 ## Next
 
-- [Calling Python](/en/examples/call): arguments, keyword arguments, async, timeouts, exceptions
+- [Calling Python / Rust methods](/en/examples/call): arguments, keyword arguments, timeouts, exceptions
 - [Reading & writing properties](/en/examples/property): how properties sync both ways
-- [Calling JS from Python](/en/examples/py-to-js): the opposite direction
+- [Calling JS from the host](/en/examples/py-to-js): the opposite direction
 - [Events](/en/examples/event): notifications without a return value
+- [Host capability matrix](/en/guide/hosts): what each host supports
 - [Architecture & message flow](/en/guide/architecture): what a call actually goes through

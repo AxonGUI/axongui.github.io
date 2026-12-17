@@ -2,11 +2,14 @@
 
 <span class="channel-tag">双向</span>
 
-两端共享的一份键值表。JS 写进去，Python 读得到；Python 改一下，JS 那边也会跟着变。
+宿主与网页共享的一份键值表。JS 写进去，宿主读得到；宿主改一下，JS 那边也会跟着变。
 
 它适合放「两边都要用的状态」：当前用户、选中项、配置项。**读是本地缓存，写才会发消息**，所以读取是同步的 `get()`，不产生往返。
 
-## Python 侧
+## 宿主侧
+
+<LangTabs>
+<template #python>
 
 ```python [controller.py]
 from axon import AxonStore
@@ -24,6 +27,16 @@ store.prop("theme").set("dark")
 print(store.prop("theme").value)
 ```
 
+Python 档在 PySide6 与 pywebview 上通用。
+
+</template>
+<template #rust>
+
+Tauri 宿主内建了与 JS 侧同名的 store 表（`__AxonStore_<id>__`），但 Rust SDK 还没有宿主侧的 store 读写 API。JS 侧的 `AxonStore` 照常可用；要在宿主侧参与读写，用 Python 宿主，或经 Rust 控制器的方法 / 属性中转。
+
+</template>
+</LangTabs>
+
 ## JS 侧
 
 ```js twoslash [app.js]
@@ -34,12 +47,12 @@ const WEB = "MainView";
 // ---cut---
 import { AxonStore } from "axon-gui";
 
-const store = new AxonStore("docs-store");   // 名字要和 Python 侧一致
+const store = new AxonStore("docs-store");   // 名字要和宿主侧一致
 
-store.set("user", "travis");                 // 写：同步给 Python  // [!code highlight]
+store.set("user", "travis");                 // 写：同步给宿主  // [!code highlight]
 store.get("user");                          // 读：本地缓存（两端同名同义，都是值）
 
-// 等 Python 写完再读，能看到它的值
+// 等宿主写完再读，能看到它的值
 const theme = store.get("theme");
 ```
 

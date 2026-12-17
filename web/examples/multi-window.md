@@ -1,10 +1,10 @@
 # 跨窗口交互
 
-一个 Axon 应用可以同时开好几个窗口（每个窗口一个 `AxonGUI`）。窗口之间也能互相调：
+一个 Axon 应用可以同时开好几个窗口（Python 宿主每个窗口一个 `AxonGUI`，Tauri 每个窗口一个 label）。窗口之间也能互相调：
 A 窗口的 JS 可以调 B 窗口的 JS，也可以一次打到所有窗口。
 
 ::: tip 一句话
-窗口之间没有直连的通道，所有跨窗口调用都经 Python 中转——因为只有 Python 知道现在到底有哪些窗口活着。
+窗口之间没有直连的通道，所有跨窗口调用都经宿主的窗口表中转——因为只有宿主知道现在到底有哪些窗口活着。
 :::
 
 ## 先分清两个名字
@@ -13,7 +13,7 @@ A 窗口的 JS 可以调 B 窗口的 JS，也可以一次打到所有窗口。
 
 | 名字 | 出现位置 | 例子 |
 | --- | --- | --- |
-| 窗口名 | `AxonGUI("charts", url)` 的第一个参数 | `"charts"` |
+| 窗口名 | Python 宿主：`AxonGUI("charts", url)` 的第一个参数；Tauri：窗口 label | `"charts"` |
 | 控制器名 | `AxonController.register("Series", {...})` 的 id | `"Series"` |
 
 ```javascript
@@ -21,19 +21,21 @@ A 窗口的 JS 可以调 B 窗口的 JS，也可以一次打到所有窗口。
 await AxonCross.web("charts").Series.reload("600s");
 ```
 
-本文的窗口叫 `main` 和 `charts`，里面的控制器叫 `Shell`（Python）和 `Series`（JS）——
+本文的窗口叫 `main` 和 `charts`，里面的控制器叫 `Shell`（宿主侧）和 `Series`（JS）——
 **窗口名是小写的、指名「哪个页面」，控制器名是首字母大写的、指名「页面里的哪个对象」**。
 两者不必相同，起名时故意错开，代码会好读很多。
 
 ## 三种用法
 
-| 想要的效果 | JS 侧 | Python 侧 |
+| 想要的效果 | JS 侧 | Python 侧（PySide6 / pywebview） |
 | --- | --- | --- |
 | 问一下有哪些窗口 | `AxonCross.windows()` | `AxonCross.windows()` |
 | 调指定窗口里的 JS 方法 | `AxonCross.web("charts").Series.reload()` | `AxonCross.call("charts", "Series", "reload")` |
 | 一次打到所有窗口 | `AxonCross.broadcast({...})` | `AxonCross.broadcast("Toasts", "show", "已保存")` |
 | 发事件给所有窗口 | `AxonCross.emit("theme:changed", "dark")` | `AxonCross.emit("theme:changed", "dark")` |
 | 发事件给一个窗口 | `AxonCross.emitTo("charts", "theme:changed", "dark")` | `AxonCross.emit_to("charts", "theme:changed", "dark")` |
+
+Tauri 的 Rust 控制器在宿主侧没有跨窗口 API（`AxonCross` 只在 JS 侧与 Python 宿主侧可用）；Tauri 上从 JS 侧用左列即可。
 
 ## 点一下试试（会真的再开一个窗口）
 
@@ -89,6 +91,9 @@ await AxonCross.emit("demo:cross", "事件：来自 AxonDocs");
 
 假设 `main` 窗口想通知 `charts` 窗口重新拉数据。
 
+<LangTabs>
+<template #python>
+
 ```python [main.py]
 from axon import AxonGUI, AxonMagicGUI
 
@@ -97,6 +102,34 @@ AxonMagicGUI()
 main = AxonGUI("main", "http://127.0.0.1:5173/")
 charts = AxonGUI("charts", "http://127.0.0.1:5173/charts.html")   # [!code highlight]
 ```
+
+Python 档在 PySide6 与 pywebview 上通用；pywebview 上开窗用 `host.open_window("charts", url)`。
+
+</template>
+<template #rust>
+
+```rust [src-tauri/src/main.rs]
+use axon_tauri_host::builder;
+use tauri::WebviewWindowBuilder;
+
+fn main() {
+    builder(vec![Box::new(Greeter)], "web")
+        .setup(|app| {
+            // 窗口由宿主创建；label 就是窗口名
+            WebviewWindowBuilder::new(app, "charts", tauri::WebviewUrl::App("charts.html".into()))
+                .title("charts")
+                .build()?;
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("Tauri 启动失败");
+}
+```
+
+Tauri 的窗口由宿主创建（`webview_windows()` 里的 label 就是窗口名），JS 不能自行开窗；Rust 控制器没有跨窗口 API。
+
+</template>
+</LangTabs>
 
 ```javascript [charts.html]
 // charts 窗口里：注册一个 JS 控制器，别人就能调它
@@ -150,7 +183,8 @@ for (const item of results) {
 }
 ```
 
-Python 侧：
+<LangTabs>
+<template #python>
 
 ```python [main.py]
 from axon import AxonCross
@@ -163,13 +197,21 @@ for item in AxonCross.results(futures, timeout=5):
         print(f"{item['web']} 没收到: {item['error']}")
 ```
 
+</template>
+<template #rust>
+
+Tauri 宿主没有 Rust 侧的跨窗口广播 API：用 JS 侧 `AxonCross.broadcast({ controller, func, args })`；或由 Rust 控制器用 `axon_controller::js::call("Toasts", "show", vec![...], 5000)` 调主窗口的 JS 控制器（`js::call` 的推送目标是 `main` 窗口）。
+
+</template>
+</LangTabs>
+
 ## 事件
 
 事件是「只通知、不要返回值」，比调用更轻。**两个方向各写各的，别混在一起**——
 
-### 方向一：JS 触发 → Python 监听
+### 方向一：JS 触发 → 宿主监听
 
-典型场景：用户在 `charts` 窗口点了「导出」，`main` 窗口的 Python 后端要记一笔。
+典型场景：用户在 `charts` 窗口点了「导出」，`main` 窗口的宿主侧后端要记一笔。
 
 ```javascript [charts.html]
 import { AxonEvent } from "axon-gui";
@@ -177,6 +219,9 @@ import { AxonEvent } from "axon-gui";
 // JS 这一侧只负责「发」
 AxonEvent.dispatchPYEvent({ type: "series:exported", args: ["600s", 1280] });   // [!code highlight]
 ```
+
+<LangTabs>
+<template #python>
 
 ```python [controller.py]
 from axon import AxonController, AxonEvent
@@ -191,9 +236,20 @@ class Shell:
         print(f"导出了 {range}，{points} 个点")
 ```
 
-### 方向二：Python 触发 → JS 监听
+</template>
+<template #rust>
+
+Tauri 宿主暂不支持用户侧订阅 `AxonEvent.dispatchPYEvent`（Rust SDK 没有 `add_listener` 的对应 API）；需要 JS → 宿主事件时用 Python 宿主，或让 JS 直接调 Rust 控制器方法（`await Axon.Shell.on_exported("600s", 1280)`）。
+
+</template>
+</LangTabs>
+
+### 方向二：宿主触发 → JS 监听
 
 典型场景：后端拉完数据，通知所有窗口换主题、或者只通知 `charts` 刷新。
+
+<LangTabs>
+<template #python>
 
 ```python [controller.py]
 from axon import AxonCross
@@ -201,6 +257,14 @@ from axon import AxonCross
 AxonCross.emit("theme:changed", "dark")                       # 所有窗口的 JS 都会收到
 AxonCross.emit_to("charts", "series:reloaded", "600s")        # 只发给 charts 窗口
 ```
+
+</template>
+<template #rust>
+
+Tauri 宿主没有 Rust 侧的 `AxonCross.emit` / `emit_to`（跨窗口事件）；用 JS 侧 `AxonCross.emit(...)`，或对主窗口 `axon_controller::js::call("AxonEvent", "dispatchEvent", vec![serde_json::json!({"type": "theme:changed", "args": ["dark"]})], 5000)`。
+
+</template>
+</LangTabs>
 
 ```javascript [charts.html]
 import { AxonEvent } from "axon-gui";
@@ -211,8 +275,8 @@ AxonEvent.addListener("series:reloaded", (range) => loadSeries(range));
 ```
 
 ::: warning 记法
-`AxonCross.emit` / `emitTo` 只走 **Python → JS**。
-反过来（JS → Python）用 `AxonEvent.dispatchPYEvent({ type, args })`，两边不要混着写。
+`AxonCross.emit` / `emitTo` 的事件只到达 **JS 监听器**（JS 侧与 Python 宿主侧都能发）。
+反过来（JS → 宿主）用 `AxonEvent.dispatchPYEvent({ type, args })`，两边不要混着写。
 :::
 
 ## 悬停看类型
@@ -239,7 +303,10 @@ async function pingCharts() {
 RuntimeError: web `charts` not found
 ```
 
-想在 JS 里开新窗口，让 Python 帮你开：
+想在 JS 里开新窗口，让宿主帮你开：
+
+<LangTabs>
+<template #python>
 
 ```python [controller.py]
 @AxonController("main")
@@ -253,6 +320,14 @@ class Shell:
         window.show()
         return True
 ```
+
+</template>
+<template #rust>
+
+Tauri 的窗口只能由宿主创建：在 `.setup(|app| { … })` 里用 `tauri::WebviewWindowBuilder::new(app, name, url)`，或把 `AppHandle` 存进 Rust 控制器再调。JS 侧用 `AxonCross.windows()` 查当前窗口；Rust SDK 不提供 `AxonCross` 的宿主侧 API。
+
+</template>
+</LangTabs>
 
 ## 超时与错误
 

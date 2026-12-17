@@ -1,12 +1,16 @@
-# 调用 Python 方法
+# 调用宿主方法（Python / Rust）
 
-<span class="channel-tag">JS → PY</span>
+<span class="channel-tag">JS → 宿主</span>
 
-网页里的一个 `await Axon.Xxx.方法名(...)`，会真的调用 Python 里同名的方法，返回值再回到 JS。
+网页里的一个 `await Axon.Xxx.方法名(...)`，会真的调用宿主侧同名的方法，返回值再回到 JS。宿主侧代码有 **Python** 和 **Rust** 两档：Python 档同时适用于 PySide6 与 pywebview（两者共用同一套 `axon` Python 接口），Rust 档用于 Tauri。网页侧代码三种宿主通用。
 
-## Python 侧：先写方法
+## 宿主侧：先写方法
 
-方法就是普通方法，写在 `@AxonController` 装饰的类里。类名就是 JS 里用的控制器名。
+Python 档：方法就是普通方法，写在 `@AxonController` 装饰的类里，类名就是 JS 里用的控制器名。
+Rust 档：同一个方法写成 `#[axon_controller::controller] impl` 里的同步方法，并用 `#[axon]` 标注。
+
+<LangTabs>
+<template #python>
 
 ```python [controller.py]
 from axon import AxonController
@@ -33,7 +37,55 @@ class DemoController:
         raise ValueError(f"Python 主动抛出的错误: {reason}")
 ```
 
-同步方法跑在线程池里，`async def` 方法跑在独立的 asyncio 事件循环里，两者都不会卡住界面。
+Python 的同步方法跑在线程池里，`async def` 方法跑在独立的 asyncio 事件循环里，两者都不会卡住界面。
+
+</template>
+<template #rust>
+
+```rust [src-tauri/src/main.rs]
+use axon_controller::InvokeError;
+
+struct DemoController;
+
+#[axon_controller::controller]
+impl DemoController {
+    #[axon]
+    fn add(&self, a: i64, b: i64) -> i64 {
+        a + b
+    }
+
+    #[axon]
+    fn with_kwargs(&self, a: i64, b: i64, label: String) -> serde_json::Value {
+        serde_json::json!({"sum": a + b, "label": label})
+    }
+
+    #[axon]
+    fn delayed(&self, msg: String, ms: u64) -> String {
+        // Rust 控制器方法都是同步的：在线程里 sleep，不卡的仍是界面
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+        format!("async:{msg}")
+    }
+
+    #[axon]
+    fn slow(&self, ms: u64) -> String {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+        format!("blocked for {ms}ms")
+    }
+
+    #[axon]
+    fn fail(&self, reason: String) -> Result<(), InvokeError> {
+        Err(InvokeError::typed("ValueError", format!("raised in Rust: {reason}")))
+    }
+}
+```
+
+- 每个调用在宿主的工作线程里执行，不会卡住界面；Rust SDK 暂不支持 `async fn` 控制器方法（`delayed` 用同步 sleep 演示）。
+- 参数类型走 `serde`：数字用 `i64` / `f64`，结构体用 `serde::Serialize` / `Deserialize` 或 `serde_json::Value`。
+- `Result<T, InvokeError>` 的 `Err` 会变成 JS 侧 rejected promise；用 `InvokeError::typed("ValueError", …)` 带上错误类型。
+- 控制器名就是结构体名（`DemoController`）；单独的方法可以用 `#[axon(name = "…")]` 换名字。
+
+</template>
+</LangTabs>
 
 ::: warning 两个名字别搞混
 - **窗口名**：`@AxonController("MainView")` 的第一个参数，要和 `AxonGUI("MainView", ...)` 一致，决定这个控制器在哪个窗口里可用。不写则对所有窗口生效。
@@ -110,9 +162,9 @@ try {
 
 <LiveDemo id="timeout" />
 
-## Python 抛异常
+## 宿主抛异常
 
-Python 的异常会变成 JS 的 rejected promise，`try/catch` 就能接住。
+宿主侧的异常（Python 的 `raise`，或 Rust 的 `Err(InvokeError::typed(…))`）会变成 JS 的 rejected promise，`try/catch` 就能接住。
 
 ```js twoslash [app.js]
 // @noErrors
@@ -123,7 +175,7 @@ const WEB = "MainView";
 try {
   await Axon.DemoController.fail("manual");
 } catch (err) {
-  console.error(err.message);   // Python 主动抛出的错误: manual
+  console.error(err.message);   // 演示里是 Python 宿主：这是 Python 主动抛出的错误: manual
 }
 ```
 
@@ -145,7 +197,7 @@ async function addTwo() {
 ## 要点
 
 - **一定要 `await`**：不 await 拿到的是 Promise，不是返回值。
-- **方法名就是 Python 的方法名**，控制器名是类名（或装饰器里显式写的 id）。
+- **方法名就是宿主侧的方法名**（Python 里的 `def` 名，Rust 里 `#[axon]` 标注的方法名），控制器名是类名（或显式写的名字）。
 - **参数走 JSON**：能传数字、字符串、列表、字典；传不了文件句柄、类实例、lambda。
-- **同步方法别写太久**：它占的是线程池（默认 CPU+4 条），阻塞太久会挤掉别的调用；长任务用 `async def`。
+- **同步方法别写太久**：Python 同步方法占的是线程池（默认 CPU+4 条），阻塞太久会挤掉别的调用；长任务用 `async def`。Rust 控制器方法都是同步的，每个调用一个宿主线程。
 - **超时不等于取消**：JS 那边报错了，Python 那边的活儿还在跑。

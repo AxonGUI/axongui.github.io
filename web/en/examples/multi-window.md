@@ -1,11 +1,11 @@
 # Cross-window interaction
 
-An Axon app can open several windows (one `AxonGUI` each). Windows can talk to each
+An Axon app can open several windows (one `AxonGUI` each on a Python host; one label each on Tauri). Windows can talk to each
 other: JS in window A can call JS in window B, or hit every window at once.
 
 ::: tip In one sentence
 Windows have no direct channel to each other — every cross-window call is routed
-through Python, because Python is the only side that knows which windows are alive.
+through the host's window table, because the host is the only side that knows which windows are alive.
 :::
 
 ## Two names, easily confused
@@ -15,7 +15,7 @@ The most common mistake in cross-window code is mixing up the **window name** an
 
 | Name | Where it appears | Example |
 | --- | --- | --- |
-| Window name | first argument of `AxonGUI("charts", url)` | `"charts"` |
+| Window name | Python host: first argument of `AxonGUI("charts", url)`; Tauri: the window label | `"charts"` |
 | Controller name | id in `AxonController.register("Series", {...})` | `"Series"` |
 
 ```javascript
@@ -24,13 +24,13 @@ await AxonCross.web("charts").Series.reload("600s");
 ```
 
 In this page the windows are `main` and `charts`, and the controllers inside them are
-`Shell` (Python) and `Series` (JS) — **window names are lowercase and point at a page,
+`Shell` (host side) and `Series` (JS) — **window names are lowercase and point at a page,
 controller names are capitalised and point at an object inside that page**. They do not
 have to match; keeping them different makes the code easier to read.
 
 ## Three things you can do
 
-| Goal | JS side | Python side |
+| Goal | JS side | Python side (PySide6 / pywebview) |
 | --- | --- | --- |
 | List open windows | `AxonCross.windows()` | `AxonCross.windows()` |
 | Call a JS method in one window | `AxonCross.web("charts").Series.reload()` | `AxonCross.call("charts", "Series", "reload")` |
@@ -38,9 +38,41 @@ have to match; keeping them different makes the code easier to read.
 | Emit an event to all windows | `AxonCross.emit("theme:changed", "dark")` | `AxonCross.emit("theme:changed", "dark")` |
 | Emit an event to one window | `AxonCross.emitTo("charts", "theme:changed", "dark")` | `AxonCross.emit_to("charts", "theme:changed", "dark")` |
 
+A Rust controller on Tauri has no host-side cross-window API (`AxonCross` exists on the JS side and on
+Python hosts); use the JS column on Tauri.
+
+## Try it (really opens another window)
+
+The buttons below are not an animation: click the first one and this page really opens a second
+window called `charts` on your screen — it opens an **independent demo page**
+(`/demo/cross-window.html`), not any page of this manual: four buttons on the left and a log column on
+the right, there just to show which direction a cross-window call travels. Click the second one and the
+call goes through the host into that page — **each window shows its own half**.
+
+<CrossInbox />
+
+::: tip Watch both windows
+The `charts` window has buttons too: click "callback to the main window" there and "another window called
+me" on this page gains a line at once; click the second button on this page and the `charts` log gains
+"received Peer.ping".
+:::
+
+<LiveDemo id="crossOpen" />
+
+<LiveDemo id="crossCall" />
+
+<LiveDemo id="crossBroadcast" />
+
+<LiveDemo id="crossEmit" />
+
+<LiveDemo id="crossClose" />
+
 ## Calling one specific window
 
 Say the `main` window wants the `charts` window to reload its data.
+
+<LangTabs>
+<template #python>
 
 ```python [main.py]
 from axon import AxonGUI, AxonMagicGUI
@@ -50,6 +82,36 @@ AxonMagicGUI()
 main = AxonGUI("main", "http://127.0.0.1:5173/")
 charts = AxonGUI("charts", "http://127.0.0.1:5173/charts.html")   # [!code highlight]
 ```
+
+The Python tab applies to both PySide6 and pywebview; on pywebview open windows with
+`host.open_window("charts", url)`.
+
+</template>
+<template #rust>
+
+```rust [src-tauri/src/main.rs]
+use axon_tauri_host::builder;
+use tauri::WebviewWindowBuilder;
+
+fn main() {
+    builder(vec![Box::new(Greeter)], "web")
+        .setup(|app| {
+            // windows are created by the host; the label is the window name
+            WebviewWindowBuilder::new(app, "charts", tauri::WebviewUrl::App("charts.html".into()))
+                .title("charts")
+                .build()?;
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("Tauri failed to start");
+}
+```
+
+Tauri windows are created by the host (the label in `webview_windows()` is the window name); JS cannot
+open windows on its own, and Rust controllers have no cross-window API.
+
+</template>
+</LangTabs>
 
 ```javascript [charts.html]
 // inside the charts window: register a JS controller others can call
@@ -104,7 +166,8 @@ for (const item of results) {
 }
 ```
 
-From Python:
+<LangTabs>
+<template #python>
 
 ```python [main.py]
 from axon import AxonCross
@@ -117,14 +180,24 @@ for item in AxonCross.results(futures, timeout=5):
         print(f"{item['web']} failed: {item['error']}")
 ```
 
+</template>
+<template #rust>
+
+The Tauri host has no Rust-side cross-window broadcast API: use JS `AxonCross.broadcast({ controller, func, args })`,
+or have a Rust controller call `axon_controller::js::call("Toasts", "show", vec![...], 5000)` to reach the JS
+controller in the main window (`js::call` pushes to the `main` window).
+
+</template>
+</LangTabs>
+
 ## Events
 
 An event is "notify only, no return value" — lighter than a call. **Write the two
 directions separately, never mixed:**
 
-### Direction 1: JS fires → Python listens
+### Direction 1: JS fires → host listens
 
-Typical case: the user clicks "export" in the `charts` window and Python in the `main`
+Typical case: the user clicks "export" in the `charts` window and the host side in the `main`
 window should record it.
 
 ```javascript [charts.html]
@@ -133,6 +206,9 @@ import { AxonEvent } from "axon-gui";
 // the JS side only sends
 AxonEvent.dispatchPYEvent({ type: "series:exported", args: ["600s", 1280] });   // [!code highlight]
 ```
+
+<LangTabs>
+<template #python>
 
 ```python [controller.py]
 from axon import AxonController, AxonEvent
@@ -147,10 +223,23 @@ class Shell:
         print(f"exported {range} with {points} points")
 ```
 
-### Direction 2: Python fires → JS listens
+</template>
+<template #rust>
+
+The Tauri host does not expose user-side subscriptions to `AxonEvent.dispatchPYEvent` yet (the Rust SDK has no
+`add_listener` counterpart); for JS → host events use a Python host, or let JS call a Rust controller method
+directly (`await Axon.Shell.on_exported("600s", 1280)`).
+
+</template>
+</LangTabs>
+
+### Direction 2: host fires → JS listens
 
 Typical case: the backend finished loading and tells every window about a theme change,
 or tells just the `charts` window to refresh.
+
+<LangTabs>
+<template #python>
 
 ```python [controller.py]
 from axon import AxonCross
@@ -158,6 +247,16 @@ from axon import AxonCross
 AxonCross.emit("theme:changed", "dark")                   # every window's JS gets this
 AxonCross.emit_to("charts", "series:reloaded", "600s")    # only the charts window
 ```
+
+</template>
+<template #rust>
+
+The Tauri host has no Rust-side `AxonCross.emit` / `emit_to` (cross-window events); use JS
+`AxonCross.emit(...)`, or for the main window
+`axon_controller::js::call("AxonEvent", "dispatchEvent", vec![serde_json::json!({"type": "theme:changed", "args": ["dark"]})], 5000)`.
+
+</template>
+</LangTabs>
 
 ```javascript [charts.html]
 import { AxonEvent } from "axon-gui";
@@ -168,8 +267,8 @@ AxonEvent.addListener("series:reloaded", (range) => loadSeries(range));
 ```
 
 ::: warning How to remember
-`AxonCross.emit` / `emitTo` are **Python → JS only**.
-The other way (JS → Python) uses `AxonEvent.dispatchPYEvent({ type, args })`.
+Events from `AxonCross.emit` / `emitTo` only reach **JS listeners** (they can be fired from the JS side or a
+Python host). The other way (JS → host) uses `AxonEvent.dispatchPYEvent({ type, args })`.
 Do not mix them in one block.
 :::
 
@@ -198,13 +297,66 @@ await AxonCross.broadcast({ controller: "DocsJS", func: "note", args: ["broadcas
 await AxonCross.emit("demo:cross", "event from AxonDocs");
 ```
 
-<LiveDemo id="crossOpen" />
+## Window table and lifecycle
 
-<LiveDemo id="crossCall" />
+`AxonCross.windows()` (same on JS and Python) returns the names of the windows that are **open right now**.
 
-<LiveDemo id="crossBroadcast" />
+A window is removed from the table when it closes; calling a window that has already closed fails
+immediately instead of hanging forever:
 
-<LiveDemo id="crossEmit" />
+```
+RuntimeError: web `charts` not found
+```
 
-<LiveDemo id="crossClose" />
+To open a new window from JS, let the host do it:
 
+<LangTabs>
+<template #python>
+
+```python [controller.py]
+@AxonController("main")
+class Shell:
+    def open_window(self, web_name: str, url: str) -> bool:
+        from axon import AxonCross, AxonGUI
+
+        if AxonCross.has(web_name):
+            return False
+        window = AxonGUI(web_name, url)
+        window.show()
+        return True
+```
+
+</template>
+<template #rust>
+
+Tauri windows can only be created by the host: use `tauri::WebviewWindowBuilder::new(app, name, url)` inside
+`.setup(|app| { … })`, or keep an `AppHandle` in a Rust controller and call it from there. On the JS side,
+`AxonCross.windows()` lists the live windows; the Rust SDK does not expose a host-side `AxonCross` API.
+
+</template>
+</LangTabs>
+
+## Timeouts and errors
+
+- On the JS side `timeout` is in **milliseconds** (same as `Axon`); on the Python side it is in **seconds**
+  (same as `.result(5)`).
+- An exception in the target window travels back unchanged: a rejected Promise on JS (the message carries
+  the Python traceback), an exception in the `Future` on Python.
+- In a broadcast, one window timing out or failing only affects its own entry (`{web, ok:false, error}`).
+
+::: warning Do not build a cycle
+A → B → A calls are fine (they do not dead-lock), but do not write a recursion without an exit:
+every cross-window call is a real round trip and a cycle keeps spinning. Return the value back instead.
+:::
+
+## Shared state across windows
+
+If the requirement is "two windows see the same data", do not wire it with calls — use a shared Store:
+
+```javascript [main.html]
+import { AxonStore } from "axon-gui";
+
+AxonStore.shared.set("theme", "dark"); // every window's shared store is updated
+```
+
+See [Store](/en/examples/store) for details.

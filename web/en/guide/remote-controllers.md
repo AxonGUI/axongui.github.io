@@ -16,7 +16,7 @@ await Axon.Echo.total;            // read a property
 | --- | --- |
 | Simple logic, fast startup, shares Python state with the host | keep it an in-process Python controller; one process less to deploy |
 | You already have a Node / Go service to expose to the page | out-of-process controller: wrap it in `serve()` / `axon.Serve()` |
-| Heavy computation that would stall the Qt main thread | out of process: calls go over the async channel, the UI thread never waits |
+| Heavy computation that would stall the host main thread | out of process: calls go over the async channel, the host main thread never waits |
 | A controller crash must not take the host down | out of process: only in-flight calls fail, the next call restarts it |
 
 Out of process is not the "better" option: an extra process means extra deployment and
@@ -28,6 +28,8 @@ debugging cost. Without one of the reasons above, keep the controller in Python.
 | --- | --- | --- |
 | Node | `serve(controller)` / `serve(a, b)` | [Node controller](/en/guide/controllers/node) |
 | Go | `axon.Serve(&Controller{})` / `Serve(&A{}, &B{})` | [Go controller](/en/guide/controllers/go) |
+| C#/.NET | `Serve(a, b)` | [C# controller](/en/guide/controllers/csharp) |
+| Rust | `axon::serve(vec![Box::new(Controller)])` | [Rust controller](/en/guide/controllers/rust) |
 
 Node, Go, C#/.NET and Rust SDKs all ship. The protocol is language-agnostic: prove a new binding with
 the same conformance suite (`npx axon-conformance`, from `axon-controller`) — 15 checks for a
@@ -171,9 +173,13 @@ methods/properties self-description), then answers `call` / `get` / `set` with `
 
 - Only "Python host + external controller". Letting another language own the window (replacing
   PySide6) is out of scope.
+- How it is attached depends on the host: a Python host (PySide6 / pywebview) registers it explicitly
+  with `AxonController.register(RemoteController(…))`; the Tauri host attaches one out-of-process
+  controller through the `AXON_REMOTE="command args…"` environment variable (see the
+  [host-side API](/en/api/python)). All three hosts support out-of-process controllers.
 - Every property read/write is a round trip; for hot small properties prefer one method call.
-- Events (`AxonEvent`) are Python-side publishing only for now; subscribing from an external
-  controller comes later.
+- Events (`AxonEvent`) are still published host-side (Python `dispatch_js_event`, or driven from the page
+  on Tauri); subscribing from an external controller comes later.
 
 ## Troubleshooting
 

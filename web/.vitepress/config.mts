@@ -217,8 +217,8 @@ const sidebarZh = [
   {
     text: "API",
     items: [
-      { text: "JavaScript 端", link: "/api/javascript" },
-      { text: "Python 端", link: "/api/python" },
+      { text: "网页侧（JavaScript）", link: "/api/javascript" },
+      { text: "宿主侧（Python / Rust）", link: "/api/python" },
     ],
   },
   {
@@ -271,8 +271,8 @@ const sidebarEn = [
   {
     text: "API",
     items: [
-      { text: "JavaScript side", link: "/en/api/javascript" },
-      { text: "Python side", link: "/en/api/python" },
+      { text: "Web side (JavaScript)", link: "/en/api/javascript" },
+      { text: "Host side (Python / Rust)", link: "/en/api/python" },
     ],
   },
   {
@@ -373,21 +373,34 @@ export default defineConfig({
         v.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
 
       const FENCE = /^(`{3,})\s*(.*)$/;
-      const SLOT = (i: number) => `<div data-axon-slot="${i}"></div>`;
+      // `data-title` 给 VitePress 的 `::: code-group` 认标签用（它从 html_block 的 data-title 取 tab 名）；
+      // 组内第一块若由我们自己渲染也要带 `active`，不然淡入的是隐藏块。
+      const SLOT = (i: number, title?: string) =>
+        `<div data-axon-slot="${i}"${title ? ` data-title="${esc(title)}"` : ""}></div>`;
 
       // 自己渲染的块要补回 VitePress 的代码块容器（背景、圆角、语言标签、复制按钮都挂在它上面）
-      const wrapBlock = (lang: string, html: string) =>
-        `<div class="language-${lang}" dir="ltr"><button title="Copy code" data-copied="Copied" class="copy"></button><span class="lang">${lang}</span>${html}</div>`;
+      const wrapBlock = (lang: string, html: string, extraClass = "") =>
+        `<div class="language-${lang}${extraClass}" dir="ltr"><button title="Copy code" data-copied="Copied" class="copy"></button><span class="lang">${lang}</span>${html}</div>`;
 
       async function prepare(src: string) {
         const lines = src.split("\n");
         const out: string[] = [];
-        const slots: string[] = [];
+        const slots: { marker: string; html: string }[] = [];
         let inGroup = false;
+        let groupTookActive = false;
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i]!;
-          if (/^:::\s*code-group\s*$/.test(line.trim())) inGroup = true;
-          else if (inGroup && /^:::\s*$/.test(line.trim())) inGroup = false;
+          if (/^:::\s*code-group\s*$/.test(line.trim())) {
+            inGroup = true;
+            groupTookActive = false;
+            out.push(line);
+            continue;
+          }
+          if (inGroup && /^:::\s*$/.test(line.trim())) {
+            inGroup = false;
+            out.push(line);
+            continue;
+          }
 
           const m = FENCE.exec(line);
           if (!m) {
@@ -406,21 +419,28 @@ export default defineConfig({
           const code = body.join("\n");
           i = j;
 
-          const bracket = inGroup ? null : /\[([^\]]+)\]\s*$/.exec(info);
+          const label = /\[([^\]]+)\]\s*$/.exec(info)?.[1];
+          const bracket = inGroup ? null : label;
           if (bracket) {
             // 前后留空行：CommonMark 的 HTML block 在空行处结束，
             // 否则下一行的 ``` 会被吞进 HTML block 里（Vue 会当作真标签解析）。
-            out.push("", `<div class="axon-file">${esc(bracket[1]!)}</div>`, "");
+            out.push("", `<div class="axon-file">${esc(bracket)}</div>`, "");
           }
           const twoslash = /\btwoslash\b/.test(info);
           const lang = (/^([a-zA-Z0-9+#-]+)/.exec(info)?.[1] ?? "text").toLowerCase();
+          const pushSlot = (html: string, slotLang: string) => {
+            const active = inGroup && !groupTookActive;
+            if (inGroup) groupTookActive = true;
+            const marker = SLOT(slots.length, inGroup ? label : undefined);
+            slots.push({ marker, html: wrapBlock(slotLang, html, active ? " active" : "") });
+            out.push("", marker, "");
+          };
           if (/^(python|py)\b/.test(info)) {
             const hovers = pyHovers.get(sha1(code.replace(/\s+$/, "")));
             if (hovers?.length) {
               try {
                 const html = await renderPythonHoverBlock(code, hovers);
-                slots.push(wrapBlock(lang === "py" ? "python" : lang, html));
-                out.push("", SLOT(slots.length - 1), "");
+                pushSlot(html, lang === "py" ? "python" : lang);
                 continue;
               } catch (err) {
                 console.warn("[pyhover] 渲染失败，回退普通代码块:", (err as Error).message);
@@ -428,14 +448,20 @@ export default defineConfig({
             }
           }
           if (!twoslash) {
-            out.push(fence + " " + info.replace(/\s*\[[^\]]+\]\s*$/, ""));
-            out.push(...body, fence);
+            if (inGroup) {
+              // 组内的 `[标签]` 留给 VitePress：它从 fence info 里提取 tab 名并给第一块加 active。
+              out.push(line, ...body, fence);
+            } else {
+              // fence 与 info 之间不插空格：VitePress 的 extractLang 用 /^[a-zA-Z0-9-_]+/
+              // 直接匹配 info，info 前面多一个空格会认不出语言（lang 变成空、tab 变 txt）。
+              out.push(fence + info.replace(/\s*\[[^\]]+\]\s*$/, ""));
+              out.push(...body, fence);
+            }
             continue;
           }
           if (twoslash || /\btwoslash\b/.test(info)) {
             const html = await renderTwoslashBlock(code);
-            slots.push(wrapBlock(lang, html));
-            out.push("", SLOT(slots.length - 1), "");
+            pushSlot(html, lang);
             continue;
           }
           out.push(line, ...body, fence);
@@ -507,15 +533,15 @@ function htmlToHast(html: string): any[] {
         md.renderAsync = async (src: string, env: any) => {
           const { src: next, slots } = await prepare(src);
           let html = await renderAsync(next, env);
-          slots.forEach((slot, idx) => {
-            html = html.replace(SLOT(idx), slot);
-          });
+          for (const { marker, html: block } of slots) {
+            html = html.replace(marker, block);
+          }
           return html;
         };
       }
       md.render = (src: string, env: any) => {
         // 同步渲染（摘要、SSR 里的个别入口）不支持 twoslash，只处理文件名栏
-        const { src: next, slots } = { src, slots: [] as string[] };
+        const { src: next } = { src };
         return render(next, env);
       };
     },

@@ -51,11 +51,11 @@ raise SystemExit(main())
 
 `AxonShellWindow` 就是 `AxonGUI` 的子类：去系统边框、设图标、初始尺寸按屏幕可用区域收 94% 并居中，另外注册一个 `Axon.Window` 控制器。
 
-`ShellWindow(host, web_name, url, …)` 是 0.5 起的宿主无关入口：只依赖宿主契约的壳原语（`window_control` / `window_state` / 宿主事件），把 `Pyside6Host()` 传进去即可；`AxonShellWindow` 是保留的 Qt 兼容入口（签名不变，0.5 起 `WindowBridge` 不再公开导出）。目前 Qt 宿主与 pywebview（6.0.15 起）的壳原语都齐全：pywebview 有 `window_control` 的 24 种操作、`window_state` 与 `windowState` / `windowCloseRequested` / `windowClosed` 事件，`window.drag` / `window.menu` / `tray` 仍不声明（拖动走 `shell.js` 的 JS 兜底）。
+`ShellWindow(host, web_name, url, …)` 是 0.5 起的宿主无关入口：只依赖宿主契约的壳原语（`window_control` / `window_state` / 宿主事件），把 `Pyside6Host()` 传进去即可；`AxonShellWindow` 是保留的 Qt 兼容入口（签名不变，0.5 起 `WindowBridge` 不再公开导出）。壳原语按宿主不同（完整对照见[宿主能力矩阵](/guide/hosts)）：PySide6 有 27 种 `window_control` 操作与 `window.drag` / `window.menu`；pywebview（6.0.15 起）有 24 种操作、`window_state` 与 `windowState` / `windowCloseRequested` / `windowClosed` 事件，但 `window.drag` / `window.menu` / `tray` 不声明（拖动走 `shell.js` 的 JS 兜底）；Tauri 只有 9 种 `window_control` 操作，没有无边框 / 拖动区 / 原生菜单（不声明 `window.frameless` / `window.drag` / `window.menu`）。
 
 ## 网页侧：写你自己的标题栏
 
-包里的 `shell.js` 只做三件事：把标了 `data-axon-drag` 的区域上报给 Qt、把 `data-axon-window` 接上窗口按钮、把窗口状态事件转给你。
+包里的 `shell.js` 只做三件事：把标了 `data-axon-drag` 的区域上报给宿主、把 `data-axon-window` 接上窗口按钮、把窗口状态事件转给你。
 
 ```html
 <script src="/vendor/axon.umd.cjs"></script>
@@ -102,7 +102,7 @@ print(assets_dir())   # .../axon_shell/assets
 | `window:menu` 事件 | 原生菜单被选中：`{requestId, id}` |
 | `AxonShell.init()` | 接上 `data-axon-drag` / `data-axon-window` 与上面两个事件 |
 | `AxonShell.drag.refresh()` | 布局变了以后重新上报拖动区 |
-| `AxonShell.menu.native(spec)` | 让 Qt 弹原生菜单（`{id,label,shortcut?,kind?:separator/check/radio,checked?,disabled?,items?}`） |
+| `AxonShell.menu.native(spec)` | 让宿主弹原生菜单（仅 PySide6 声明 `window.menu`；`{id,label,shortcut?,kind?:separator/check/radio,checked?,disabled?,items?}`） |
 
 页面里也可以完全不用 `shell.js`，直接调 `Axon.Window`——它就是普通控制器：
 
@@ -113,10 +113,10 @@ const frame = await Axon.Window.frame();
 
 ## 各平台怎么动窗口
 
-- **Windows**：Python 接管 `WM_NCHITTEST`——上报的拖动区返回 `HTCAPTION`，边框 6px 返回 `HTLEFT/HTRIGHT/HTTOP/...`。拖动、双击最大化、贴边、四边缩放都是系统行为，没有 JS 手搓的延迟。
+- **Windows（PySide6 宿主）**：Python 接管 `WM_NCHITTEST`——上报的拖动区返回 `HTCAPTION`，边框 6px 返回 `HTLEFT/HTRIGHT/HTTOP/...`。拖动、双击最大化、贴边、四边缩放都是系统行为，没有 JS 手搓的延迟。
 - **Linux / macOS**：优先 `startSystemMove()`；不支持时 `shell.js` 用指针增量 + `moveTo/resizeTo` 兜底，八向缩放靠 8 条透明热区。
 
-所以拖动区只要标出来就行，不用写 `-webkit-app-region`（Qt 也不认它）。
+所以拖动区只要标出来就行，不用写 `-webkit-app-region`（宿主也不认它）。
 
 ::: tip HiDPI（125% / 150% 缩放）
 `WM_NCHITTEST` 给的是物理像素，Qt 的坐标是逻辑像素，`axon-shell 0.3.0` 已按
