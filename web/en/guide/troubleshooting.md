@@ -1,5 +1,7 @@
 # Blank window, crashes and load failures
 
+> This page uses the PySide6 host (`AxonGUI`) as the example: `win.last_load` / `win.last_crash` / `render_crashed` are PySide6 window attributes. pywebview uses `host.last_load(name)` and the `loadFailed` event (there is no renderer-crash event); the Tauri host uses the `axon_last_load` command and the `loadFailed` event. See the [host capability matrix](/en/guide/hosts) for the differences.
+
 Typical symptoms: the window opens but stays blank, the page looks fine yet nothing ever "connects", or a call never returns.
 
 Find out **which step** failed before digging in. Axon records three separate things:

@@ -51,11 +51,11 @@ raise SystemExit(main())
 
 `AxonShellWindow` is an `AxonGUI` subclass: frameless, themed icon, initial size clamped to 94% of the available screen and centred, plus a registered `Axon.Window` controller.
 
-`ShellWindow(host, web_name, url, …)` (0.5) is the host-agnostic entry: it depends only on the host contract's shell primitives (`window_control` / `window_state` / host events) — pass `Pyside6Host()`. `AxonShellWindow` stays as the Qt compatibility entry (same signature; since 0.5 `WindowBridge` is no longer exported). Both the Qt host and pywebview (since 6.0.15) now have the full shell primitives: pywebview has 24 `window_control` operations, `window_state` and the `windowState` / `windowCloseRequested` / `windowClosed` events; `window.drag` / `window.menu` / `tray` are still not declared (dragging uses the `shell.js` JS fallback).
+`ShellWindow(host, web_name, url, …)` (0.5) is the host-agnostic entry: it depends only on the host contract's shell primitives (`window_control` / `window_state` / host events) — pass `Pyside6Host()`. `AxonShellWindow` stays as the Qt compatibility entry (same signature; since 0.5 `WindowBridge` is no longer exported). Shell primitives differ per host (see the full [host capability matrix](/en/guide/hosts)): PySide6 has 27 `window_control` operations plus `window.drag` / `window.menu`; pywebview (since 6.0.15) has 24 operations, `window_state` and the `windowState` / `windowCloseRequested` / `windowClosed` events, but `window.drag` / `window.menu` / `tray` are not declared (dragging uses the `shell.js` JS fallback); Tauri has only 9 `window_control` operations and no frameless window / drag regions / native menus (it does not declare `window.frameless` / `window.drag` / `window.menu`).
 
 ## Page side: write your own title bar
 
-The package's `shell.js` does three things only: report `data-axon-drag` regions to Qt, wire `data-axon-window` buttons, and forward window-state events.
+The package's `shell.js` does three things only: report `data-axon-drag` regions to the host, wire `data-axon-window` buttons, and forward window-state events.
 
 ```html
 <script src="/vendor/axon.umd.cjs"></script>
@@ -102,7 +102,7 @@ Buttons, inputs and links inside `data-axon-drag` are automatically excluded fro
 | `window:menu` event | a native menu item was chosen: `{requestId, id}` |
 | `AxonShell.init()` | wire `data-axon-drag`, `data-axon-window` and the two events above |
 | `AxonShell.drag.refresh()` | re-report drag regions after a layout change |
-| `AxonShell.menu.native(spec)` | ask Qt for a native menu (`{id,label,shortcut?,kind?:separator/check/radio,checked?,disabled?,items?}`) |
+| `AxonShell.menu.native(spec)` | ask the host for a native menu (only PySide6 declares `window.menu`; `{id,label,shortcut?,kind?:separator/check/radio,checked?,disabled?,items?}`) |
 
 You can skip `shell.js` entirely and call `Axon.Window` directly — it is just a controller:
 
@@ -113,10 +113,10 @@ const frame = await Axon.Window.frame();
 
 ## Per-platform behaviour
 
-- **Windows**: Python answers `WM_NCHITTEST` — reported regions become `HTCAPTION`, 6 px borders become `HTLEFT/HTRIGHT/HTTOP/...`. Dragging, double-click maximize, snapping and resizing are all OS behaviour.
+- **Windows (PySide6 host)**: Python answers `WM_NCHITTEST` — reported regions become `HTCAPTION`, 6 px borders become `HTLEFT/HTRIGHT/HTTOP/...`. Dragging, double-click maximize, snapping and resizing are all OS behaviour.
 - **Linux / macOS**: `startSystemMove()` first; otherwise `shell.js` falls back to pointer deltas plus eight invisible resize hot zones.
 
-So you only mark the drag regions; you never write `-webkit-app-region` (Qt does not understand it anyway).
+So you only mark the drag regions; you never write `-webkit-app-region` (no host understands it anyway).
 
 ## Minimal example
 

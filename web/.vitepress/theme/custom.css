@@ -432,3 +432,47 @@ body.has-axon-download { padding-bottom: 92px; }
   border-bottom: 1px dashed var(--vp-c-brand-1);
   cursor: help;
 }
+
+/* HostTabs / LangTabs：快速开始的宿主页签、示例与 API 的宿主语言页签。
+   与 VitePress 的 code-group 样式保持同一套配色，但由 Vue 组件自己管理激活态。 */
+.axon-tabs {
+  margin: 1rem 0 1.25rem;
+}
+
+.axon-tabs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--vp-c-divider);
+}
+
+.axon-tabs-btn {
+  padding: 0.35rem 0.85rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.7;
+  color: var(--vp-c-text-2);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.axon-tabs-btn:hover {
+  color: var(--vp-c-text-1);
+}
+
+.axon-tabs-btn.active {
+  color: var(--vp-c-brand-1);
+  border-bottom-color: var(--vp-c-brand-1);
+}
+
+.axon-tabs-panel > :first-child {
+  margin-top: 0.85rem;
+}
+
+.axon-tabs-panel > :last-child {
+  margin-bottom: 0;
+}

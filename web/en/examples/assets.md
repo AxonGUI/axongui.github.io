@@ -1,6 +1,6 @@
 # Big data: files, images, binary
 
-The channel is for small, structured data you need to act on right away. For **images, PDFs, video, exported files, multi-MB logs**, going through the channel means base64 first (+33% size), then JSON, then a copy on each side. Axon's answer: Python registers the bytes as a URL, the browser fetches it directly — the payload never touches the channel.
+The channel is for small, structured data you need to act on right away. For **images, PDFs, video, exported files, multi-MB logs**, going through the channel means base64 first (+33% size), then JSON, then a copy on each side. Axon's answer: the host registers the bytes as a URL, the browser fetches it directly — the payload never touches the channel.
 
 | | Through the channel | Through an `axon://` URL |
 | --- | --- | --- |
@@ -9,7 +9,10 @@ The channel is for small, structured data you need to act on right away. For **i
 | Video | basically impossible | `<video src>` works (seeking not supported yet) |
 | Frontend code | `await` data, convert to blob | hand the URL to `src` / `fetch` |
 
-## Python side
+## Host side
+
+<LangTabs>
+<template #python>
 
 ```python [controller/Report.py]
 from axon import AxonAsset, AxonController
@@ -27,13 +30,71 @@ class Report:
         return AxonAsset.release(url)                # optional: free it early
 ```
 
+The Python tab applies to both PySide6 and pywebview.
+
 | Function | Purpose |
 | --- | --- |
 | `AxonAsset.from_bytes(data, name="blob", mime=None)` | `bytes` → URL; `mime` is guessed from the name |
 | `AxonAsset.from_file(path, name=None)` | local file → URL (**not read into memory**; opened per request) |
 | `AxonAsset.release(url)` / `clear()` / `count()` | release / clear all / how many are held |
 
+</template>
+<template #rust>
+
+The Tauri host ships `axon_tauri_host::assets`: the same "register bytes → URL", with the same
+`axon://asset/<token>/<filename>` shape.
+
+```rust [src-tauri/src/main.rs]
+use axon_tauri_host::assets;
+
+#[axon_controller::controller]
+impl Report {
+    #[axon]
+    fn chart_url(&self) -> String {
+        let png: Vec<u8> = build_chart_png();              // your own bytes
+        assets::from_bytes(png, "chart.png")               // → axon://asset/<token>/chart.png
+    }
+
+    #[axon]
+    fn export_url(&self) -> String {
+        assets::from_file("/tmp/report.pdf".into())        // file stays on disk
+    }
+
+    #[axon]
+    fn drop(&self, url: String) -> bool {
+        assets::release(&url)                              // free it early
+    }
+}
+```
+
+| Function | Purpose |
+| --- | --- |
+| `assets::from_bytes(data: Vec<u8>, name: &str) -> String` | bytes → URL; MIME guessed from the extension (png/jpg/svg/txt/html/js/json, otherwise `application/octet-stream`) |
+| `assets::from_file(path: PathBuf) -> String` | local file → URL (read per request) |
+| `assets::release(&url) -> bool` / `assets::count() -> usize` | release / how many are held |
+
+The Tauri asset table has no TTL or total budget (the Python side does); call `release` yourself when memory matters.
+
+</template>
+</LangTabs>
+
 The URL looks like `axon://asset/<token>/<filename>`: the token selects the content, the filename only drives `Content-Type` and the default download name.
+
+<LangTabs>
+<template #python>
+
+`<LiveDemo id="asset" />
+
+Python makes 2 MB of bytes, registers them as a URL, and the frontend fetches them: the message stream above shows the URL, the byte count and the time — nothing went through the channel.
+
+</template>
+<template #rust>
+
+On Tauri, `assets::from_bytes` registers 2 MB the same way and the page fetches it with plain `fetch`; `Range` is
+handled by the Tauri protocol (see below).
+
+</template>
+</LangTabs>
 
 ## JS side
 
@@ -83,25 +144,29 @@ Python makes 2 MB of bytes, registers them as a URL, and the frontend fetches th
 
 ## Watch out for
 
-::: info Lifetime is automatic
-Nothing to manage by default: assets idle for **10 minutes** are dropped, and once the byte total exceeds
-**256 MB** the least-recently-used ones are evicted (`from_file()` assets hold no memory, only a path). To tune:
+::: info Lifetime is automatic on Python hosts
+PySide6 and pywebview need nothing from you: assets idle for **10 minutes** are dropped, and once the byte total
+exceeds **256 MB** the least-recently-used ones are evicted (`from_file()` assets hold no memory, only a path). To tune:
 
 ```python
 AxonAsset.configure(ttl=300, budget=64 << 20)   # seconds / bytes; <=0 disables
 AxonAsset.release(url)                          # when you really want it gone now
 ```
+
+Tauri's `axon_tauri_host::assets` does no automatic eviction (no TTL / budget): assets live until the process exits,
+or you call `assets::release(&url)`.
 :::
 
-::: tip Range is supported (video seeks)
-`axon://` serves partial content: when the media stack asks with `Range: bytes=…` the framework answers
-`206 Partial Content` with a correct `Content-Range`, so **video seeking, progressive playback and resumable
-downloads work**. Two boundaries:
-
-- Multi-range requests (`Range: bytes=0-99,200-299`) are not implemented as multipart; they fall back to a full
-  `200` body, which RFC 7233 allows.
-- Out-of-bounds ranges (start past the end) are rejected with `400` on purpose: letting Qt seek past EOF aborts the
-  renderer process.
+::: tip Range support depends on the host
+- **PySide6**: Qt / Chromium handles the Range and answers `206 Partial Content` with a correct `Content-Range`,
+  so **video seeking, progressive playback and resumable downloads work**; the framework rejects an out-of-bounds
+  range up front (letting the renderer seek past EOF aborts it).
+- **Tauri**: the custom protocol parses `Range` itself and also answers `206`; multi-range requests
+  (`Range: bytes=0-99,200-299`) are not implemented as multipart and fall back to a full `200` (RFC 7233 allows
+  that); out-of-bounds ranges answer `416`.
+- **pywebview**: there is no custom scheme; assets are served over a local HTTP server at
+  `http://127.0.0.1:<port>/__axon_asset/<token>/<name>`. That tiny server does not handle `Range` and always
+  returns the full `200` — fine for images and whole-file downloads, **video seeking is not available yet**.
 :::
 
 ::: tip When to stay on the channel

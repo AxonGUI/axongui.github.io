@@ -15,7 +15,7 @@ await Axon.Echo.total;            // 读属性
 | --- | --- |
 | 逻辑简单、启动快、要和宿主共享 Python 状态 | 写成进程内 Python 控制器，少一层进程 |
 | 已经有现成的 Node / Go 服务，想直接暴露给页面 | 进程外控制器，包一层 `serve()` / `axon.Serve()` 即可 |
-| 计算重、容易把 Qt 主线程拖卡 | 进程外：请求走异步通道，主线程不等往返 |
+| 计算重、容易把宿主主线程拖卡 | 进程外：请求走异步通道，宿主主线程不等往返 |
 | 希望控制器崩溃不带走宿主 | 进程外：崩溃只影响在途请求，下一次调用自动重拉 |
 
 进程外不是「更高级」的写法：多一层进程就多一层部署与调试成本，没有上面的理由就用进程内。
@@ -26,6 +26,8 @@ await Axon.Echo.total;            // 读属性
 | --- | --- | --- |
 | Node | `serve(controller)` / `serve(a, b)` | [Node 控制器](/guide/controllers/node) |
 | Go | `axon.Serve(&Controller{})` / `Serve(&A{}, &B{})` | [Go 控制器](/guide/controllers/go) |
+| C#/.NET | `Serve(a, b)` | [C# 控制器](/guide/controllers/csharp) |
+| Rust | `axon::serve(vec![Box::new(Controller)])` | [Rust 控制器](/guide/controllers/rust) |
 
 Node、Go、C#/.NET 与 Rust 的 SDK 都已提供。协议本身与语言无关，新接一种语言先跑一致性套件
 （`npx axon-conformance`，来自 `axon-controller` 包）：单控制器 15 条，带多控制器时 19 条。
@@ -98,7 +100,7 @@ AxonController.register(RemoteControllers("./multi", []))
 
 两点容易误解：
 
-- 读属性走的是异步通道，**不会**在 Qt 主线程上等一次子进程往返。
+- 读属性走的是异步通道，**不会**在宿主主线程上等一次子进程往返。
 - 同一控制器的多个请求可以**并发**执行（四种 SDK 都是每读到一行就起一个处理），
   控制器里的共享状态要自己同步；需要严格串行就在控制器里加锁或排队。
 
@@ -154,9 +156,9 @@ stdio 上的一行一个 JSON，启动先发 `hello`（带协议版本、方法/
 
 ## 当前限制
 
-- 只支持「Python 宿主 + 外部控制器」。让别的语言开窗口（替代 PySide6）不在范围内。
+- 挂载入口按宿主不同：Python 宿主（PySide6 / pywebview）显式 `AxonController.register(RemoteController(…))`；Tauri 宿主用环境变量 `AXON_REMOTE="命令 参数…"` 挂一个进程外控制器（见[宿主侧 API](/api/python)）。三套宿主都支持进程外控制器。
 - 每次属性读写都是一次往返；高频小属性建议改成方法一次取回。
-- 事件（`AxonEvent`）目前只支持 Python 侧发布，外部控制器订阅能力在后续版本补。
+- 事件（`AxonEvent`）的发布方目前仍是宿主（Python 侧 `dispatch_js_event` / Tauri 侧由页面回调驱动），外部控制器还不能订阅；后续版本补。
 
 ## 排错
 

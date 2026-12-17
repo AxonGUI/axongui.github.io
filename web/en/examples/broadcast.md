@@ -2,14 +2,18 @@
 
 <span class="channel-tag">PY → all windows</span>
 
-A process can open several windows (several `AxonGUI`s). `Axon.broadcast` sends one call to the method of
+A process can open several windows. On a Python host, `Axon.broadcast` sends one call to the method of
 the same name on the object of the same name in **every window that is still alive**, returning one
-`Future` per window in a list.
+`Future` per window in a list. On Tauri, the same thing is the JS-side `AxonCross.broadcast()` (see
+[cross-window interaction](/en/examples/multi-window)).
 
-It has nothing to do with the magic window: the magic window is about *which thread* runs the code, the
+It has nothing to do with running on the UI thread: that is about *which thread* runs the code, the
 broadcast is about *who receives it*.
 
-## Python side
+## Host side
+
+<LangTabs>
+<template #python>
 
 ```python [controller.py]
 from axon import Axon
@@ -20,6 +24,19 @@ futures = Axon.broadcast.DocsJS.note("hi from python")
 for future in futures:          # collect the results if you care, otherwise skip
     future.result(5)
 ```
+
+The Python tab applies to both PySide6 and pywebview (both keep their windows in the same registry).
+
+</template>
+<template #rust>
+
+The Tauri host has no Rust-side broadcast API: the Rust SDK has no `AxonCross` / broadcast counterpart.
+To hit every window, use JS `AxonCross.broadcast({ controller, func, args })`; to notify one window from a
+Rust controller, call `axon_controller::js::call("window-label JS controller", …)` (see
+[Calling JS from the host](/en/examples/py-to-js)).
+
+</template>
+</LangTabs>
 
 ## JS side
 

@@ -1,4 +1,4 @@
-# JavaScript 端 API
+# 网页侧 API（JavaScript）
 
 两种引入方式，选一种：
 
@@ -39,7 +39,7 @@ if (status.mode === "web") {
 }
 ```
 
-没有 Python 后端时不抛错，返回 `{mode: "web", connected: false, ready: false, reason: "no-qt-transport"}`。
+没有宿主后端（纯浏览器页面，例如直接打开 Vite 开发地址）时不抛错，返回 `{mode: "web", connected: false, ready: false, reason: "no-qt-transport"}`。`reason` 是历史字符串名，三宿主共用。
 
 | 字段 | 含义 |
 | --- | --- |
@@ -110,7 +110,7 @@ const title = await AxonCall.getVar<string>({ controller_id: "Calc", var_name: "
 try {
   const sum = await Axon.DemoController.add(2, 3);
 } catch (err) {
-  console.error(err);          // Python 抛的异常、超时，都在这里
+  console.error(err);          // 宿主抛的异常、超时，都在这里
 }
 ```
 
@@ -126,7 +126,7 @@ button.addEventListener("click", () => {
 
 一条规则：能写 `await` 就写 `await`。
 
-## `Axon` —— 调用 Python
+## `Axon` —— 调用宿主控制器
 
 `Axon` 是代理对象，`Axon.控制器名.方法名` 就是一次调用。
 
@@ -165,7 +165,7 @@ await calc.add(2, 3);              // 继续调方法
 
 代价只有一个：**名字叫 `then` 的控制器或属性在 JS 侧取不到**（`Axon.then` 是 `undefined`）。属性语义不受影响：`await Axon.Ctl.prop` 仍然走 `getVar`。
 
-超时会 reject，消息形如 `Timeout Error, py not return in 300ms`。Python 侧的调用不会因此中断。
+超时会 reject，消息形如 `Timeout Error, py not return in 300ms`。宿主侧的调用不会因此中断。
 
 ## `AxonCall` —— 低层调用
 
@@ -178,7 +178,7 @@ const v = await AxonCall.getVar({ controller_id: "Calc", var_name: "counter" });
 await AxonCall.crossCall({ web_name: "MainView", controller_id: "Calc", func: "add", args: [1, 2] });
 ```
 
-`AxonCall.init()` 负责挂上接收 Python 回调的信号，`AxonInit()` 已经调过。
+`AxonCall.init()` 负责挂上接收宿主回调的信号，`AxonInit()` 已经调过。
 
 ## 悬停看返回类型
 
@@ -193,7 +193,7 @@ async function call() {
 }
 ```
 
-## `AxonController` —— 让 Python 能调用 JS
+## `AxonController` —— 让宿主能调用 JS
 
 ```js
 import { AxonController } from "axon-gui";
@@ -230,15 +230,15 @@ AxonEvent.removeAllListeners("demo:event");
 // 在 JS 侧派发（本页监听器会被调用）
 AxonEvent.dispatchEvent("demo:event", 1, 2);
 
-// 发给 Python
+// 发给宿主
 AxonEvent.dispatchPYEvent({ type: "demo:pong", args: [1, 2, 3] });
 ```
 
 `on` / `off` 是 `addListener` / `removeListener` 的别名。
 
-内置事件（由 Qt 窗口派发）：`loadFinished`、`contextMenu`、`dragEnter`、`dragMove`、`drop`、`dragLeave`、`hide`、`show`。
+内置事件（由宿主窗口派发；各宿主支持哪些见[宿主能力矩阵](/guide/hosts)）：`loadFinished`、`contextMenu`、`dragEnter`、`dragMove`、`drop`、`dragLeave`、`hide`、`show`。
 
-通道**中途**断开（窗口关闭、页面导航走）时，还在等 Python 回包的 Promise 会 reject 成
+通道**中途**断开（窗口关闭、页面导航走）时，还在等宿主回包的 Promise 会 reject 成
 `AxonChannelLostError`（`CHANNEL_LOST`），`AxonChannelStatus.reason` 变成 `"page-unloaded"`。
 以前这些 Promise 永远悬着：`await` 它既不 resolve 也不进 `catch`。
 
@@ -248,10 +248,10 @@ AxonEvent.dispatchPYEvent({ type: "demo:pong", args: [1, 2, 3] });
 
 | 类 | `code` | 什么时候 |
 | --- | --- | --- |
-| `AxonTimeoutError` | `TIMEOUT` | `timeout` 到期，Python 没回 |
+| `AxonTimeoutError` | `TIMEOUT` | `timeout` 到期，宿主没回 |
 | `AxonNotConnectedError` | `NOT_CONNECTED` | 通道还没连上就发起调用 |
 | `AxonChannelLostError` | `CHANNEL_LOST` | 通道中途断开（页面卸载 / 渲染进程退出），已发出的调用不会再回 |
-| `AxonRemoteError` | `REMOTE` | Python 侧抛了异常，被带回来（`message` 是它的文案） |
+| `AxonRemoteError` | `REMOTE` | 宿主侧抛了异常，被带回来（`message` 是它的文案） |
 | `AxonError` | `AXON` | 上面四个的基类 |
 
 ```js
@@ -259,20 +259,20 @@ try {
   await Axon.Greeter.greet("Axon", { timeout: 300 });
 } catch (e) {
   if (e instanceof AxonTimeoutError) console.warn("太慢了", e.code);
-  else if (e instanceof AxonRemoteError) console.error("Python 里炸了：", e.message);
+  else if (e instanceof AxonRemoteError) console.error("宿主里炸了：", e.message);
   else throw e;
 }
 ```
 
-全部从 `axon-gui` 导出。Python 侧有对称的 `AxonError / AxonTimeoutError / AxonNotConnectedError /
-AxonChannelLostError / JSRuntimeError`（见 [Python API](/api/python#错误)），`AxonTimeoutError` 同时继承内置 `TimeoutError`。
+全部从 `axon-gui` 导出。宿主侧 Python 有对称的 `AxonError / AxonTimeoutError / AxonNotConnectedError /
+AxonChannelLostError / JSRuntimeError`（见[宿主侧 API](/api/python#错误)）；Rust 侧失败是 `Result<T, InvokeError>` / `Result<T, String>`。`AxonTimeoutError` 同时继承内置 `TimeoutError`。
 
 ## `AxonStore` —— 跨端键值
 
 ```js
 const store = new AxonStore("docs-store");     // 同名即同一份
 
-store.set("k", 1);                             // 写，并推给 Python
+store.set("k", 1);                             // 写，并推给宿主
 store.get("k");                                // 读本地缓存（同步，直接是值）
 store.get<number>("k");                        // 静态类型：取出来是 number
 await store.get("k");                          // await 也行（值本身不是 thenable，直接返回）
@@ -284,8 +284,8 @@ store.release();                               // 注销这个 store
 
 | 成员 | 说明 |
 | --- | --- |
-| `new AxonStore(id)` | 同名复用同一实例；会通知 Python 侧创建对应 store |
-| `get(name)` | 读**值**（同步，与 Python 的 `store.get` 同义） |
+| `new AxonStore(id)` | 同名复用同一实例；会通知宿主侧创建对应 store |
+| `get(name)` | 读**值**（同步，与宿主侧 Python 的 `store.get` 同义） |
 | `prop(name)` | 取 `AxonStoreProperty` 对象（通过它读写） |
 | `set(name, value)` | 写并同步 |
 | `setFromPeer(name, value)` | 接收对端写入（框架内部用） |

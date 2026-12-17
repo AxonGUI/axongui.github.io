@@ -6,10 +6,16 @@ Controller methods **do not run on the Qt main thread** — a plain `def` runs o
 `async def` runs on the asyncio event loop. So you cannot call `QMessageBox.information(...)` or
 `QLabel.setText(...)` straight from a controller: Qt widgets may only be touched on the main thread.
 
-`AxonMagicGUI` solves exactly that: it sends a function back to the main thread and returns the result as
+`AxonMagicGUI` solves exactly that: it sends a function back to the Qt main thread and returns the result as
 a `Future`. Call it from anywhere — a worker thread, the event loop, a timer.
 
-## Python side
+**Only the PySide6 host has `AxonMagicGUI`** (it relies on Qt's `QApplication` event loop); the pywebview host has
+no counterpart, and the Tauri host side is Rust with no Qt main thread. See the host-side tabs below.
+
+## Host side
+
+<LangTabs>
+<template #python>
 
 ```python [controller.py]
 from PySide6.QtCore import QThread
@@ -31,6 +37,20 @@ class DemoController:
         return AxonMagicGUI.run(on_main).result(5)
 ```
 
+PySide6-only: the pywebview host has no `AxonMagicGUI` (`AxonMagicGUI()` needs a `QApplication`).
+
+</template>
+<template #rust>
+
+The Tauri host side is Rust: there is no Qt main thread and no `AxonMagicGUI` counterpart. Blocking work inside a
+Rust controller does not freeze Tauri's UI thread; use JS-side `Axon.window()` or Tauri's own window API in
+`src-tauri` when you need to touch a window.
+
+</template>
+</LangTabs>
+
+## Web side
+
 ```js twoslash [app.js]
 // @noErrors
 import { Axon, AxonCall, AxonController, AxonCross, AxonEvent, AxonInit, AxonStore } from "axon-gui";
@@ -42,6 +62,7 @@ const onMainThread = await Axon.DemoController.ask();
 ```
 
 <LiveDemo id="magicgui" />
+
 
 ::: warning Initialise it first
 After creating `QApplication`, call `AxonMagicGUI()` once — otherwise `run()` raises

@@ -257,7 +257,7 @@ The unpacked `AxonDocs/AxonDocs.exe` (v5.3.4, directory layout) was measured on 
 
 The "white page + `ERR_EMPTY_RESPONSE`" bug was reproduced and fixed on this machine: in a windowed build
 `sys.stderr` is `None`, so the static server's `log_message()` raised on every request and each one was
-dropped. See [Pitfalls](/en/notes/pitfalls#white-page-after-packaging-windowed-exe-err-empty-response).
+dropped. See [Pitfalls](/en/notes/pitfalls#white-page-after-packaging-as-a-windowed-exe-err-empty-response).
 
 The earlier v5.3.3 single-file build behaved differently on the same machine: noticeably slower cold
 start (unpacking 200+ MB every launch) and a hard-coded 1280×840 window that overflowed the screen. Both

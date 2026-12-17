@@ -1,4 +1,12 @@
-# Python API
+# Host-side API (Python / Rust)
+
+The APIs for host-side controllers and for calling the frontend. The web-side `Axon.*` lives in
+[JavaScript API](/en/api/javascript). The semantic layer is identical across all three hosts; on the
+host side there are two languages — PySide6 and pywebview use Python (the same `axon` module), and the
+Tauri host uses Rust (`axon-controller` + `axon-tauri-host`).
+
+<LangTabs>
+<template #python>
 
 ```python
 from axon import (
@@ -7,9 +15,37 @@ from axon import (
 )
 ```
 
-The distribution name is `axon-gui`; the import name is `axon`.
+The distribution name is `axon-gui`; the import name is `axon`. This tab covers the Python hosts:
+PySide6 and pywebview share the `axon` module, so controllers, events, stores and `Axon(...)` calls to
+the frontend behave the same on both. `AxonGUI`, `AxonMagicGUI` and crash recovery are PySide6 (Qt) only;
+the pywebview host opens windows with `PyWebviewHost` — see the [host capability matrix](/en/guide/hosts).
 
-## `AxonGUI` — the window
+## Types
+
+The package ships `py.typed` (PEP 561), so `from axon import AxonGUI` is typed in your project and
+mypy / pyright really check our annotations. The framework itself is maintained under `mypy --strict`
+and CI guards against regressions.
+
+The dynamic part (`Axon("web").AnyController`) is `Any` on the Python side — the controller name is only
+known at runtime:
+
+```python
+from typing import Any, cast
+
+future = Axon("MainView").Calc.add(2, 3)      # returns AxonFuture[Any]
+sum_: int = future.result(5)
+```
+
+When you want strong typing, wrap it yourself:
+
+```python
+class CalcApi:
+    def add(self, a: int, b: int) -> AxonFuture[int]: ...
+
+calc = cast(CalcApi, Axon("MainView").Calc)
+```
+
+## `AxonGUI` — the window (PySide6)
 
 ```python
 from PySide6.QtWidgets import QApplication
@@ -37,7 +73,7 @@ app.exec()
 
 Once the page has loaded and the JS channel is ready, the `loadFinished` event is dispatched to the page.
 
-### After a crash
+### After a crash (PySide6)
 
 When the renderer process dies (the window is still there, the page process is gone), Axon does three things
 instead of leaving you with a blank window:
@@ -176,7 +212,7 @@ AxonEvent.dispatch_js_event_batch("demo:event", ["hello"], web_names="*")  # sen
 
 Listeners run on a worker thread; an exception is only printed and does not affect the other listeners.
 
-## `AxonStore` — cross-process key/value
+## `AxonStore` — cross-end key/value
 
 ```python
 from axon import AxonStore
@@ -198,7 +234,7 @@ store.release()
 | `AxonStore.shared` | process-wide shared store |
 | `release()` | unregister |
 
-## `AxonMagicGUI` — back to the Qt main thread
+## `AxonMagicGUI` — back to the Qt main thread (PySide6)
 
 ```python
 from PySide6.QtWidgets import QApplication
@@ -215,23 +251,6 @@ result = AxonMagicGUI.run(on_main).result(5)
 
 Calling `run()` before initialisation raises `RuntimeError: init AxonMagicGUI first`.
 
-## Exceptions
-
-| Exception | When |
-| --- | --- |
-| `RuntimeError: web 'X' not found` | the window name does not exist (not created yet, or destroyed) |
-| `JSRuntimeError` | a JS method threw; the message carries the original error |
-| `TimeoutError` (from `Future.result`) | waiting for the result timed out |
-
-## Self-check
-
-The repository ships a real-WebEngine assertion suite (37 cases covering both channels, the store, events
-and the call sugar):
-
-```bash
-core-py/.venv/bin/python core-py/tests/run_web_tests.py
-```
-
 ## Errors
 
 | Class | `code` | When |
@@ -240,7 +259,7 @@ core-py/.venv/bin/python core-py/tests/run_web_tests.py
 | `AxonNotConnectedError` | `NOT_CONNECTED` | the target window does not exist / was closed |
 | `AxonChannelLostError` | `CHANNEL_LOST` | the channel dropped mid-flight (page unloaded / renderer crashed) |
 | `JSRuntimeError` | `JS_RUNTIME` | JS raised; the message is carried over |
-| `AxonError` | `AXON` | base class of the three |
+| `AxonError` | `AXON` | base class of the four |
 
 ```python
 from axon import Axon, AxonTimeoutError, JSRuntimeError
@@ -253,3 +272,172 @@ except JSRuntimeError as exc:
     print("JS raised:", exc)
 ```
 
+## `AxonCross` — cross-window
+
+```python
+from axon import AxonCross
+
+AxonCross.windows()                       # ['main', 'charts']
+AxonCross.has("charts")                   # True
+AxonCross.call("charts", "Charts", "reload", "600s").result(5)
+AxonCross.broadcast("Toasts", "show", "已保存")      # {web: Future}
+AxonCross.emit("theme:changed", "dark")             # all windows
+AxonCross.emit_to("charts", "theme:changed", "dark")  # one window
+```
+
+| Member | Meaning |
+| --- | --- |
+| `windows()` | names of all open windows |
+| `has(web)` | whether that window is still open |
+| `call(web, controller, func, *args, kwargs=None, timeout=None)` | call a JS method, returns a future; `timeout` is in **seconds** |
+| `broadcast(controller, func, *args, kwargs=None, timeout=None, exclude=())` | hit every window, returns `{web: Future}` |
+| `results(futures, timeout=None)` | wait for a group of broadcast results, returns `[{web, ok, value?/error?}]` |
+| `emit(type, *args, exclude=())` | send an event to every window |
+| `emit_to(web, type, *args)` | send an event to one window |
+
+## Exceptions
+
+| Exception | When |
+| --- | --- |
+| `RuntimeError: web 'X' not found` | the window name does not exist (not created yet, or destroyed) |
+| `JSRuntimeError` | a JS method threw; the message carries the original error |
+| `TimeoutError` (from `Future.result`) | waiting for the result timed out |
+
+## Self-check
+
+The repository ships a real-WebEngine assertion suite (76 cases on the PySide6 verifier covering both
+channels, the store, events and the call sugar; 74 on the pywebview verifier — the two Qt-only
+`py/magic_gui*` cases do not apply):
+
+```bash
+core-py/.venv/bin/python core-py/tests/run_web_tests.py                 # PySide6
+core-py/.venv/bin/python core-py/tests/run_web_tests.py --host pywebview  # pywebview
+```
+
+Other batches: multi-window 37, crash and lost-channel 20, `axon://` media 11, host-capability contract 4,
+pywebview host 18. All readings are in the [verifier readings](/en/notes/verified).
+
+</template>
+<template #rust>
+
+The Tauri host is written in Rust and uses two crates: `axon-controller` (controllers and the bridge to the
+frontend) and `axon-tauri-host` (the Tauri host shell). Neither is on crates.io yet; depend on them by git
+tag like the official Tauri template (the tag matches the framework version):
+
+```toml [src-tauri/Cargo.toml]
+[dependencies]
+axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.15" }
+axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.15" }
+serde_json = "1"
+```
+
+## `builder` — create the Tauri host
+
+```rust [src-tauri/src/main.rs]
+use std::path::PathBuf;
+use axon_tauri_host::builder;
+
+struct Greeter;
+
+#[axon_controller::controller]
+impl Greeter {
+    #[axon]
+    fn greet(&self, name: String) -> String {
+        format!("Hello, {name}!")
+    }
+}
+
+fn main() {
+    let web_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../web/dist");
+    builder(vec![Box::new(Greeter)], web_root)
+        .run(tauri::generate_context!())
+        .expect("Tauri failed to start");
+}
+```
+
+`builder(controllers, web_root)` wires up the Tauri window plus the built-in `Axon.*` plumbing (`Axon` /
+`AxonCross` / `AxonEvent`), the `axon://` asset protocol and the tray; `web_root` is the frontend build
+output. Windows are created and closed by the host (a Tauri page cannot open windows on its own) — see the
+[host capability matrix](/en/guide/hosts). The `AXON_REMOTE="command args…"` environment variable attaches an
+out-of-process controller (see [remote controllers](/en/guide/remote-controllers)).
+
+## Controllers — letting the page call Rust
+
+```rust
+use axon_controller as axon;
+
+struct Greeter;
+
+#[axon::controller]
+impl Greeter {
+    #[axon]
+    fn greet(&self, name: String) -> String {
+        format!("Hello, {name}!")
+    }
+}
+```
+
+Same protocol as Python's `@AxonController`:
+
+| Convention | Rust |
+| --- | --- |
+| Controller name | the type name; JS calls `Axon.<TypeName>` |
+| Methods | `#[axon]`; the method name is the default, `#[axon(name = "...")]` renames |
+| Property read | `#[axon(get = "total")]` on `fn total(&self) -> i32` |
+| Property write | `#[axon(set = "total")]` on `fn set_total(&mut self, value: i32)` |
+| Arguments | `serde_json::from_value`; integers reject floats; kwargs match by parameter name |
+| Return | must be `Serialize` |
+| Errors | return `Result<T, InvokeError>`; `InvokeError::typed("RangeError", "message")` sets the JS type name |
+| Execution | one worker thread per request, so a sync method never blocks the page (`async fn` not supported yet) |
+
+```rust
+#[axon]
+fn checked(&self, n: i32) -> Result<i32, axon::InvokeError> {
+    if n < 0 {
+        return Err(axon::InvokeError::typed("RangeError", "n must not be negative"));
+    }
+    Ok(n)
+}
+```
+
+The JS side receives an `AxonRemoteError` (`message` is one line, `detail` carries the remote details).
+
+## Calling the frontend — `axon_controller::js`
+
+The host can call the page in the other direction too. The Tauri host installs the reply bridge, so a
+controller thread can use `axon_controller::js` directly:
+
+```rust
+use serde_json::json;
+
+let mirrored = axon_controller::js::call("DocsJS", "mirror", vec![json!({"a": 1})], 5_000)?;
+let value = axon_controller::js::get("DocsJS", "value", 5_000)?;
+axon_controller::js::set("DocsJS", "value", json!(99), 5_000)?;
+```
+
+| Function | Meaning |
+| --- | --- |
+| `js::call(controller_id, prop, args, timeout_ms)` | call a JS method, blocking until the reply or timeout |
+| `js::call_with_kwargs(controller_id, prop, args, kwargs, timeout_ms)` | call with keyword arguments |
+| `js::get(controller_id, prop, timeout_ms)` | read a JS property |
+| `js::set(controller_id, prop, value, timeout_ms)` | write a JS property |
+
+Timeouts, unparsable replies, or a missing bridge (custom hosts without the Tauri wiring) all return
+`Err(String)`. `js::call` blocks — do not call it on the Tauri main thread.
+
+## What the host side does not have
+
+Events (`AxonEvent`), stores (`AxonStore`), cross-window calls (`AxonCross`) and the `Axon.window()` window
+operations are all driven by the page: Rust has no host-side API for them yet. A page-initiated
+`AxonEvent.dispatchPYEvent` works on the Tauri host, but a Rust controller has no public way to push an
+event to the page; external controller events are not forwarded either.
+
+## Self-check
+
+The Rust host verifier lives in the framework repo at `hosts/rust/tauri` (`AXON_VERIFY=1`, 53 cases, zero
+skips); the cross-language protocol conformance suite is described in
+[remote controllers](/en/guide/remote-controllers). Readings are in the
+[verifier readings](/en/notes/verified).
+
+</template>
+</LangTabs>

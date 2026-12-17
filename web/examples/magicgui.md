@@ -5,10 +5,16 @@
 控制器方法**不跑在 Qt 主线程**上 —— 普通 `def` 在线程池里，`async def` 在 asyncio 事件循环里。
 所以你不能在控制器里直接 `QMessageBox.information(...)` 或者改 `QLabel.setText(...)`：Qt 控件只能在主线程碰。
 
-`AxonMagicGUI` 解决的就是这件事：把一段函数送回主线程执行，结果用 `Future` 拿回来。
+`AxonMagicGUI` 解决的就是这件事：把一段函数送回 Qt 主线程执行，结果用 `Future` 拿回来。
 想在哪调就在哪调 —— 线程池里、事件循环里、定时器里都行。
 
-## Python 侧
+**只有 PySide6 宿主有 `AxonMagicGUI`**（它依赖 Qt 的 `QApplication` 事件循环）；pywebview 宿主没有对应能力，
+Tauri 宿主的宿主侧是 Rust、也没有 Qt 主线程。两个宿主的说明见下面「宿主侧」的 Rust / 备注。
+
+## 宿主侧
+
+<LangTabs>
+<template #python>
 
 ```python [controller.py]
 from PySide6.QtCore import QThread
@@ -30,6 +36,19 @@ class DemoController:
         return AxonMagicGUI.run(on_main).result(5)
 ```
 
+Python 档只在 **PySide6** 宿主有效；pywebview 宿主没有 `AxonMagicGUI`（`AxonMagicGUI()` 需要 `QApplication`）。
+
+</template>
+<template #rust>
+
+Tauri 的宿主侧是 Rust，没有 Qt 主线程，也没有 `AxonMagicGUI` 的对应 API。Rust 控制器里的阻塞工作不会卡住
+Tauri 的 UI 线程；要操作窗口用 JS 侧的 `Axon.window()`，或者在 `src-tauri` 里用 Tauri 自己的窗口 API。
+
+</template>
+</LangTabs>
+
+## 网页侧
+
 ```js twoslash [app.js]
 // @noErrors
 import { Axon, AxonCall, AxonController, AxonCross, AxonEvent, AxonInit, AxonStore } from "axon-gui";
@@ -40,6 +59,7 @@ const onMainThread = await Axon.DemoController.ask();
 ```
 
 <LiveDemo id="magicgui" />
+
 
 ::: warning 先初始化
 建好 `QApplication` 之后要调用一次 `AxonMagicGUI()`，否则 `run()` 抛

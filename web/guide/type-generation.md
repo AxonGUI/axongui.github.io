@@ -136,12 +136,16 @@ export default defineConfig({
 axon-gui types --check
 ```
 
-官方三套模板（Vue / React / Angular）都已经带好：
+PySide6 与 pywebview 的 6 套框架模板（Vue / React / Angular）都已经带好：
 
 ```bash
 npm run types        # 重新生成
 npm run types:check  # 校验（CI 用）
 ```
+
+pywebview-vanilla 是原生 TS 模板，没有这条脚本。Tauri 模板（3 套）的控制器写在 Rust 里：
+`axon-gui types` 只扫 Python 控制器与前端控制器，**不读 Rust**——模板里的
+`web/src/axon.generated.ts` 是示例，按你的 `#[axon_controller::controller]` 手改。
 
 ::: tip `vite build` 不跑生成器
 生成器要 Python 环境，构建不该依赖它。插件只挂在 `serve` 上；构建走已提交的生成物，CI 用 `--check` 兜住漂移。
