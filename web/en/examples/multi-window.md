@@ -41,6 +41,8 @@ have to match; keeping them different makes the code easier to read.
 A Rust controller on Tauri has no host-side cross-window API (`AxonCross` exists on the JS side and on
 Python hosts); use the JS column on Tauri.
 
+<AppOnly>
+
 ## Try it (really opens another window)
 
 The buttons below are not an animation: click the first one and this page really opens a second
@@ -56,6 +58,8 @@ The `charts` window has buttons too: click "callback to the main window" there a
 me" on this page gains a line at once; click the second button on this page and the `charts` log gains
 "received Peer.ping".
 :::
+
+</AppOnly>
 
 <LiveDemo id="crossOpen" />
 
