@@ -19,6 +19,12 @@ export interface LogEntry {
 }
 
 export const connected = ref(false);
+/**
+ * 当前连上的宿主类型：qt（PySide6）/ pywebview / tauri；纯网页（没有宿主）时是 web。
+ * 由传输层的名字判定 —— 宿主专属的示例（如魔法窗口）据此决定是否显示运行按钮。
+ */
+export type HostKind = "qt" | "pywebview" | "tauri" | "web";
+export const hostKind = ref<HostKind>("web");
 export const initializing = ref(true);
 export const statusDetail = ref(stringsFor(currentLang()).probing);
 export const logs = ref<LogEntry[]>([]);
@@ -131,6 +137,13 @@ export function ensureAxon(): Promise<boolean> {
       // 所以部署窗口期里要能容忍旧包（退回 ready 判断）。
       const mode = status.mode ?? (status.ready ? "app" : "web");
       connected.value = mode === "app";
+      const transportName = connected.value ? lib.getTransport?.()?.name : undefined;
+      hostKind.value =
+        transportName === "qwebchannel"
+          ? "qt"
+          : transportName === "pywebview" || transportName === "tauri"
+            ? transportName
+            : "web";
       const strings = stringsFor(currentLang());
       if (mode === "app") {
         const join = currentLang() === "en" ? ", " : "、";
@@ -147,10 +160,12 @@ export function ensureAxon(): Promise<boolean> {
       (globalThis as any).__axonDocs = {
         connected: connected.value,
         status: statusDetail.value,
+        host: hostKind.value,
       };
       return connected.value;
     } catch (err: any) {
       connected.value = false;
+      hostKind.value = "web";
       statusDetail.value = stringsFor(currentLang()).initFailed(String(err?.message || err));
       return false;
     } finally {

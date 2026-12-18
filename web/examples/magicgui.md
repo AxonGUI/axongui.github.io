@@ -60,6 +60,8 @@ const onMainThread = await Axon.DemoController.ask();
 
 <LiveDemo id="magicgui" />
 
+这个「▶ 回到 Qt 主线程执行」按钮只在 PySide6 宿主里出现：`AxonMagicGUI` 是 Qt 专属能力，pywebview 与 Tauri 客户端不显示它。
+
 
 ::: warning 先初始化
 建好 `QApplication` 之后要调用一次 `AxonMagicGUI()`，否则 `run()` 抛
