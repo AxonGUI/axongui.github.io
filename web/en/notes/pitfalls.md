@@ -1,3 +1,13 @@
+## Windows Tauri client self-check goes haywire (6.0.16 and earlier)
+
+**Symptom**: with the Tauri host and `AXON_VERIFY=1` (`AXON_VERIFY_JS` clicking each example card on every page), on Windows some example cards show only one message (`steps` missing an entry), some cards are skipped (disabled, entries 1), and the `error` card's message shows up on the `property` card; the asset card's `fetch(axon://…)` reads `byteLength` 0; the same code passes on Linux / macOS.
+
+**Root cause**: on Windows `on_page_load(Finished)` fires a second time for the same document — AxonDocs' `tauri.conf.json` window `url` is `index.html` (which is `http://tauri.localhost/index.html` on Windows), and the host `setup` navigated a window already at that URL, so WebView2 emits another `Finished` for the same-URL navigation; `VERIFY_SCRIPT` had no guard, the script was injected twice and two verify loops called `window.__axonVerify()` concurrently, racing on the page's cards and the global `activeSink`. Separately, wry reverts `http://axon.localhost/asset/…` to `axon://localhost/asset/…` before handing it to the protocol handler, while `assets::token_from_url` only accepted `axon://asset/…` and `http(s)://axon.localhost/asset/…` — so every asset request on Windows 404'd (only the 9-byte `not found` body came back).
+
+**Fix**: upgrade to `axon-gui>=6.0.17` (npm `^2.0.17`; Rust deps `axon-tauri-host` / `axon-controller` pinned to tag `v6.0.17`). `VERIFY_SCRIPT` carries a `window.__AXON_VERIFY_STARTED` guard (one loop per document), `setup` skips windows already at the target URL, and `assets::token_from_url` accepts `axon://localhost/asset/…`.
+
+**Self-check**: on Windows, `AXON_VERIFY=1 AXON_VERIFY_JS=scripts/verify_tauri.js` prints `VERIFY PASS`; bytes fetched through `Axon.asset()` match the source; `cargo test -p axon-tauri-host --lib` passes 4 checks on Linux; the `tauri-host-windows` job's "验收脚本同文档只跑一次" step passes.
+
 ## No host-side runtime API in the Rust host (6.0.15 and earlier)
 
 **Symptom**: a controller written in Rust (Tauri host) can call the front end (`axon_controller::js::call`), but when it needs to list/open windows, do cross-window calls, emit events to pages, read/write `AxonStore`, or register assets, `axon_tauri_host` has no entry point for it.

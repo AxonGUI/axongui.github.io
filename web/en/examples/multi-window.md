@@ -112,7 +112,8 @@ fn main() {
 ```
 
 Tauri windows are created by the host (the label in `webview_windows()` is the window name); JS cannot
-open windows on its own, and Rust controllers have no cross-window API.
+open windows on its own, and Rust controllers call across windows with `axon_tauri_host::runtime`
+(`call_js` / `broadcast_js` / `emit` / `emit_to`, since 6.0.16).
 
 </template>
 </LangTabs>
@@ -305,6 +306,12 @@ await AxonCross.emit("demo:cross", "event from AxonDocs");
 
 `AxonCross.windows()` (same on JS and Python) returns the names of the windows that are **open right now**.
 
+A window is listed as soon as the host creates it, but that does not mean the controllers in its page
+have registered yet: calling it right after opening may miss (a Python host fails at once with
+``web `charts` 还没有 AxonPYCall 通道``, a Tauri host waits out the timeout and reports
+`cross_call_failed: Peer.ping 在 10s 内没有回包`). Wait for the other window to answer once
+(for example poll one of its methods) before calling it for real.
+
 A window is removed from the table when it closes; calling a window that has already closed fails
 immediately instead of hanging forever:
 
@@ -335,7 +342,7 @@ class Shell:
 
 Tauri windows can only be created by the host: use `tauri::WebviewWindowBuilder::new(app, name, url)` inside
 `.setup(|app| { … })`, or keep an `AppHandle` in a Rust controller and call it from there. On the JS side,
-`AxonCross.windows()` lists the live windows; the Rust SDK does not expose a host-side `AxonCross` API.
+`AxonCross.windows()` lists the live windows; Rust controllers can use `axon_tauri_host::runtime::{open_window, close_window, call_js}` (since 6.0.16).
 
 </template>
 </LangTabs>

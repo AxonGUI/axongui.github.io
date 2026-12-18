@@ -35,7 +35,7 @@ await AxonCross.web("charts").Series.reload("600s");
 | 发事件给所有窗口 | `AxonCross.emit("theme:changed", "dark")` | `AxonCross.emit("theme:changed", "dark")` |
 | 发事件给一个窗口 | `AxonCross.emitTo("charts", "theme:changed", "dark")` | `AxonCross.emit_to("charts", "theme:changed", "dark")` |
 
-Tauri 的 Rust 控制器在宿主侧没有跨窗口 API（`AxonCross` 只在 JS 侧与 Python 宿主侧可用）；Tauri 上从 JS 侧用左列即可。
+Tauri 的 Rust 控制器在宿主侧用 `axon_tauri_host::runtime`（`call_js` / `broadcast_js` / `emit` / `emit_to`，6.0.16 起）跨窗口调用；JS 侧用左列即可。
 
 <AppOnly>
 
@@ -136,7 +136,7 @@ fn main() {
 }
 ```
 
-Tauri 的窗口由宿主创建（`webview_windows()` 里的 label 就是窗口名），JS 不能自行开窗；Rust 控制器没有跨窗口 API。
+Tauri 的窗口由宿主创建（`webview_windows()` 里的 label 就是窗口名），JS 不能自行开窗；Rust 控制器可用 `axon_tauri_host::runtime::{call_js, broadcast_js, emit}` 跨窗口。
 
 </template>
 </LangTabs>
@@ -307,6 +307,11 @@ async function pingCharts() {
 
 `AxonCross.windows()`（JS / Python 都一样）返回**现在还开着**的窗口名。
 
+窗口一被宿主建出来就在表里，但这不代表它页面里的控制器已经注册好：刚开完窗就点名调用可能落空
+（Python 宿主立刻报 ``web `charts` 还没有 AxonPYCall 通道``，Tauri 宿主会等到超时报
+`cross_call_failed: Peer.ping 在 10s 内没有回包`）。先等对方回一次话（例如轮询调一次它的方法）
+再正式调用。
+
 窗口关闭时会自动从表里摘掉；对已经关掉的窗口发起调用会立刻失败，而不是一直挂着：
 
 ```
@@ -334,7 +339,7 @@ class Shell:
 </template>
 <template #rust>
 
-Tauri 的窗口只能由宿主创建：在 `.setup(|app| { … })` 里用 `tauri::WebviewWindowBuilder::new(app, name, url)`，或把 `AppHandle` 存进 Rust 控制器再调。JS 侧用 `AxonCross.windows()` 查当前窗口；Rust SDK 不提供 `AxonCross` 的宿主侧 API。
+Tauri 的窗口只能由宿主创建：在 `.setup(|app| { … })` 里用 `tauri::WebviewWindowBuilder::new(app, name, url)`，或把 `AppHandle` 存进 Rust 控制器再调。JS 侧用 `AxonCross.windows()` 查当前窗口；Rust 控制器可用 `axon_tauri_host::runtime::{open_window, close_window, call_js}`（6.0.16 起）。
 
 </template>
 </LangTabs>

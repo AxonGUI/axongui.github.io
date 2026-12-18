@@ -1,3 +1,13 @@
+## Windows 上 Tauri 客户端自检乱七八糟（6.0.16 及以下）
+
+**症状**：Tauri 宿主 + `AXON_VERIFY=1`（`AXON_VERIFY_JS` 逐页点示例卡）在 Windows 上跑时，几张示例卡只显示一行消息（`steps` 少一条）、有的卡被跳过（disabled、entries 1）、`error` 卡的错误信息串到 `property` 卡上；`fetch(axon://…)` 的资产卡读到的 `byteLength` 是 0；Linux / macOS 同一份代码全过。
+
+**根因**：Windows 上 `on_page_load(Finished)` 会对同一文档再触发一次——AxonDocs 的 `tauri.conf.json` 窗口 `url` 写 `index.html`（Windows 下就是 `http://tauri.localhost/index.html`），宿主 `setup` 又对已在目标地址的窗口 `navigate` 了一次，WebView2 对同 URL 导航再放一次 `Finished`；`VERIFY_SCRIPT` 没有守卫，脚本被注入两遍，两个验证循环并发调 `window.__axonVerify()`，抢同一页的卡片与 `activeSink`。另外 wry 会把 `http://axon.localhost/asset/…` 还原成 `axon://localhost/asset/…` 再交给协议处理函数，而 `assets::token_from_url` 只认 `axon://asset/…` 与 `http(s)://axon.localhost/asset/…`，Windows 上资产请求全部 404（只取到 9 字节 `not found`）。
+
+**修法**：升到 `axon-gui>=6.0.17`（npm `^2.0.17`；Rust 依赖 `axon-tauri-host` / `axon-controller` 用 tag `v6.0.17`）。`VERIFY_SCRIPT` 带 `window.__AXON_VERIFY_STARTED` 守卫（同一文档只启动一个循环），`setup` 跳过当前 URL 已等于目标 URL 的窗口，`assets::token_from_url` 接受 `axon://localhost/asset/…`。
+
+**自查**：Windows 上跑 `AXON_VERIFY=1 AXON_VERIFY_JS=scripts/verify_tauri.js` 输出 `VERIFY PASS`；`Axon.asset()` 取回的字节数与源一致；Linux 下 `cargo test -p axon-tauri-host --lib` 4 条通过；`tauri-host-windows` 作业的「验收脚本同文档只跑一次」步骤通过。
+
 ## Rust 宿主没有宿主侧运行时 API（6.0.15 及以下）
 
 **症状**：控制器写在 Rust 里（Tauri 宿主），能调前端（`axon_controller::js::call`），但反过来要列/开窗口、跨窗口调用、给网页发事件、读写 `AxonStore`、登记资产时，`axon_tauri_host` 里没有对应入口，只能绕路。
