@@ -6,3 +6,4 @@ build/
 __pycache__/
 *.pyc
 verify_report.json
+src-tauri/target/

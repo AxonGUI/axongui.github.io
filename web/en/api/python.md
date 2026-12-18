@@ -326,8 +326,8 @@ tag like the official Tauri template (the tag matches the framework version):
 
 ```toml [src-tauri/Cargo.toml]
 [dependencies]
-axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.15" }
-axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.15" }
+axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.16" }
+axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.16" }
 serde_json = "1"
 ```
 
@@ -425,12 +425,49 @@ axon_controller::js::set("DocsJS", "value", json!(99), 5_000)?;
 Timeouts, unparsable replies, or a missing bridge (custom hosts without the Tauri wiring) all return
 `Err(String)`. `js::call` blocks — do not call it on the Tauri main thread.
 
-## What the host side does not have
+## Host-side services — `runtime` / `store` / `events` / `assets`
 
-Events (`AxonEvent`), stores (`AxonStore`), cross-window calls (`AxonCross`) and the `Axon.window()` window
-operations are all driven by the page: Rust has no host-side API for them yet. A page-initiated
-`AxonEvent.dispatchPYEvent` works on the Tauri host, but a Rust controller has no public way to push an
-event to the page; external controller events are not forwarded either.
+A Rust controller can open windows, call across windows, emit/listen for events and read/write `AxonStore`, just
+like a Python host. The APIs live under `axon_tauri_host::{runtime, store, events, assets}`:
+
+```rust
+use serde_json::json;
+use axon_tauri_host::{runtime, store, events};
+
+// Windows: list / open (page path relative to frontendDist) / close
+let webs = runtime::windows();
+runtime::open_window("charts", "demo/cross-window.html", "charts", 900.0, 620.0)?;
+runtime::close_window("charts")?;
+
+// Cross-window: call a JS controller in one window, or broadcast to all
+let note = runtime::call_js("charts", "DocsJS", "note", vec![json!("hi")], 5_000)?;
+let results = runtime::broadcast_js("DocsJS", "note", vec![json!("hi")], Default::default(), &[], 5_000);
+
+// Events: push AxonEvent to the page (received by AxonEvent.addListener), or listen for page events
+let delivered = runtime::emit("demo:cross", &[json!("hi")], &[]);
+events::on("demo:pong", |args| println!("{args:?}"));
+
+// Store: shares the same table as the page's AxonStore
+store::write("docs-store", "k", json!("v"));
+let v = store::read("docs-store", "k");
+```
+
+| Module | Functions | Meaning |
+| --- | --- | --- |
+| `runtime` | `windows()` / `has_window(label)` | current window names (sorted) / whether a window exists |
+| `runtime` | `open_window(label, page, title, width, height)` / `close_window(label)` | open a window on an in-app page (duplicate label errors) / close it (returns `Ok(false)` if absent); hops to the main thread automatically |
+| `runtime` | `call_js(web, controller, func, args, timeout_ms)` / `call_js_with_kwargs(web, controller, func, args, kwargs, timeout_ms)` / `get_js(web, controller, prop, timeout_ms)` / `set_js(web, controller, prop, value, timeout_ms)` | call / read / write a JS controller in a specific window, blocking until the reply or timeout |
+| `runtime` | `broadcast_js(controller, func, args, kwargs, exclude, timeout_ms)` | broadcast to all windows (optionally excluding some), returns `[{web, ok, value\|error}]` |
+| `runtime` | `emit(event, args, exclude)` / `emit_to(web, event, args, timeout_ms)` | emit `AxonEvent` to pages, returns the number of windows reached / waits for one window's receipt |
+| `runtime` | `run_on_main_thread(f)` / `is_main_thread()` / `main_label()` | run on the UI main thread (inline if already there) / main window label |
+| `store` | `create(id, web)` / `remove_web(id, web)` / `read(id, key)` / `write(id, key, value)` | same table as the page's `AxonStore`; `write` pushes `setFromPeer` to windows holding that store |
+| `events` | `on(event, listener)` | listen for events sent by the page's `AxonEvent.dispatchPYEvent`; the listener runs on the request thread — use `run_on_main_thread` to touch windows |
+| `assets` | `from_bytes(data, name)` / `from_file(path)` / `release(url)` / `count()` | register an asset and return its URL (`http://axon.localhost/asset/…` on Windows, `axon://asset/…` elsewhere) |
+
+Window-control operations of `Axon.window()` (minimize / maximize / always-on-top …) still go through the page's
+`window_control`; the Rust side provides the host → page entry points above. The main window label is set by
+`AXON_MAIN_LABEL`, defaulting to the first window in `tauri.conf.json`; `js::install` is installed on the main
+window only, and `web_name` is the window label.
 
 ## Self-check
 

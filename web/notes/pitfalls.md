@@ -1,3 +1,13 @@
+## Rust 宿主没有宿主侧运行时 API（6.0.15 及以下）
+
+**症状**：控制器写在 Rust 里（Tauri 宿主），能调前端（`axon_controller::js::call`），但反过来要列/开窗口、跨窗口调用、给网页发事件、读写 `AxonStore`、登记资产时，`axon_tauri_host` 里没有对应入口，只能绕路。
+
+**根因**：6.0.15 及以下这些能力只在 Python 宿主（`AxonGUI` / `AxonCross` / `AxonEvent` / `AxonStore` / `AxonAsset`）里有，Rust 宿主只实现了「前端调宿主」与「宿主调前端」。
+
+**修法**：升到 `axon-gui>=6.0.16`（npm `^2.0.16`；Rust 依赖 `axon-tauri-host` / `axon-controller` 用 tag `v6.0.16`）。`axon_tauri_host::{runtime, store, events, assets}` 提供 `windows` / `open_window` / `close_window`、`call_js` / `broadcast_js`、`emit` / `events::on`、`store::read` / `write`、`assets::from_bytes` 等。
+
+**自查**：`runtime::windows()` 列出主窗口；`store::write("docs-store", "k", json!("v"))` 后 `store::read("docs-store", "k")` 返回 `"v"`；`runtime::open_window("charts", …)` 后 `runtime::windows()` 里出现 `"charts"`。
+
 ## pywebview 宿主壳原语不全 / 关窗后进程不退出（6.0.14 及以下）
 
 **症状**：在 pywebview 宿主上用 `ShellWindow`：窗口不能最大化/还原（`window_control` 只认 5 种操作），`host.window_state(name)` 的 `minimized` / `maximized` / `fullscreen` 恒为 `null`，没有 `windowState` / `windowCloseRequested` 事件、关闭守卫不生效；或者在 pywebview 宿主上关闭窗口后进程挂住不退出。

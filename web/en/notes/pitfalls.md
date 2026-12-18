@@ -1,3 +1,13 @@
+## No host-side runtime API in the Rust host (6.0.15 and earlier)
+
+**Symptom**: a controller written in Rust (Tauri host) can call the front end (`axon_controller::js::call`), but when it needs to list/open windows, do cross-window calls, emit events to pages, read/write `AxonStore`, or register assets, `axon_tauri_host` has no entry point for it.
+
+**Root cause**: on 6.0.15 and earlier these capabilities exist only on the Python hosts (`AxonGUI` / `AxonCross` / `AxonEvent` / `AxonStore` / `AxonAsset`); the Rust host only implemented "front end calls host" and "host calls front end".
+
+**Fix**: upgrade to `axon-gui>=6.0.16` (npm `^2.0.16`; Rust deps `axon-tauri-host` / `axon-controller` pinned to tag `v6.0.16`). `axon_tauri_host::{runtime, store, events, assets}` provides `windows` / `open_window` / `close_window`, `call_js` / `broadcast_js`, `emit` / `events::on`, `store::read` / `write`, `assets::from_bytes`, and more.
+
+**Self-check**: `runtime::windows()` lists the main window; after `store::write("docs-store", "k", json!("v"))`, `store::read("docs-store", "k")` returns `"v"`; after `runtime::open_window("charts", …)`, `"charts"` shows up in `runtime::windows()`.
+
 ## Incomplete shell primitives on the pywebview host / process hangs after close (6.0.14 and earlier)
 
 **Symptom**: using `ShellWindow` on the pywebview host, windows cannot maximize/restore (`window_control` only accepts 5 operations), `host.window_state(name)` always returns `null` for `minimized` / `maximized` / `fullscreen`, there is no `windowState` / `windowCloseRequested` event and the close guard does not work; or the process hangs after closing a window on the pywebview host.

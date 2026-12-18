@@ -149,7 +149,7 @@ AXON_WEB_ROOT=$PWD/web ./target/release/axon-tauri-host
 
 Rust 控制器也可以调前端：宿主的 `axon_controller::js::install` 负责把请求推进页面，页面用 `AxonController.register("MyJs", { ping: () => "pong" })` 注册，控制器里 `axon_controller::js::call("MyJs", "ping", vec![], 5000)` 就能拿到返回值（阻塞到回包或超时）。
 
-范围：`call` / `get` / `set`、结果异步推回、大字符串压缩（≥256KB，规则与框架一致）、跨窗口 `AxonCross`（`windows` / `call` / `broadcast` / `emit`）、窗口控制（`axon_window_control` 上述 9 种操作）与窗口状态（`axon_window_state`，字段同 `window_state` 规范）、`axon://` 资产与 Range（6.0.13）、屏幕信息（6.0.13）、加载结果（`loadFailed` 事件与 `last_load`，6.0.13）、托盘（创建成功才声明）。窗口由宿主创建（示例用 `AXON_TAURI_SECOND=1` 开第二个），JS 侧不能自行开窗。
+范围：`call` / `get` / `set`、结果异步推回、大字符串压缩（≥256KB，规则与框架一致）、跨窗口 `AxonCross`（`windows` / `call` / `broadcast` / `emit`）、窗口控制（`axon_window_control` 上述 9 种操作）与窗口状态（`axon_window_state`，字段同 `window_state` 规范）、`axon://` 资产与 Range（6.0.13）、屏幕信息（6.0.13）、加载结果（`loadFailed` 事件与 `last_load`，6.0.13）、托盘（创建成功才声明）。窗口由宿主创建（示例用 `AXON_TAURI_SECOND=1` 开第二个），JS 侧不能自行开窗。宿主侧（Rust 控制器）从 6.0.16 起有服务 API `axon_tauri_host::{runtime, store, events, assets}`——列/开/关窗口、跨窗口调用与广播、收发 `AxonEvent`、读写与网页共用的 `AxonStore`、登记资产，见 API 页「宿主侧服务」一节。
 
 平台：Linux（WebKitGTK）、Windows（WebView2）、macOS（WKWebView）三处的开窗冒烟都在 CI 里跑；`tauri build --bundles deb` 产出 `.deb`。
 

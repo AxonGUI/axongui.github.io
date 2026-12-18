@@ -8,7 +8,7 @@ https://axongui.github.io/ 的源码。独立于框架仓库，消费的是 PyPI
 | 形态 | 打开方式 | 表现 |
 | --- | --- | --- |
 | 纯说明书 | 浏览器直接访问（线上站、`npm run docs:dev`） | 只有文字和代码，没有任何按钮 |
-| 可交互 | `python scripts/main.py`（在宿主窗口里） | 每个示例下面出现「▶ 运行这段示例」，点了真的调 `controller/` 里的宿主控制器，并把两端消息逐条列出来 |
+| 可交互 | Rust/Tauri 客户端（`src-tauri/`，`npx @tauri-apps/cli@2 dev`） | 每个示例下面出现「▶ 运行这段示例」，点了真的调 Rust 宿主控制器，并把两端消息逐条列出来 |
 
 判据是同一份前端产物：`AxonInit()` 返回 `{ connected: false }` 就是纯说明书，`{ connected: true }` 才挂上可交互那层。
 
@@ -21,10 +21,8 @@ cd web && npm install && npm run docs:build && cd ..
 # 纯说明书
 cd web && npm run docs:dev          # http://127.0.0.1:5174
 
-# 可交互（需要 Python 3.12+ 与 libxkbfile1）
-uv sync
-uv run python scripts/main.py          # 构建产物形态
-WEB_ENV=dev uv run python scripts/main.py   # dev server 形态
+# 可交互（Rust 工具链 + 系统 WebView：WebView2 / WebKitGTK 4.1 / WKWebView）
+npx --yes @tauri-apps/cli@2 dev
 ```
 
 ## 验证
@@ -32,7 +30,8 @@ WEB_ENV=dev uv run python scripts/main.py   # dev server 形态
 ```bash
 cd web && npm run docs:build && cd ..
 uv run python scripts/verify_offline.py   # 纯网页形态：不出现任何「需要后端」字样
-uv run python scripts/verify_docs.py      # 真窗口里逐页点示例
+npx --yes @tauri-apps/cli@2 build --no-bundle
+AXON_VERIFY=1 AXON_VERIFY_JS=$PWD/scripts/verify_tauri.js ./src-tauri/target/release/axon-docs-client   # 真窗口里逐页点示例（Linux 无显示器时前面加 xvfb-run -a）
 ```
 
 ## 目录
@@ -40,8 +39,8 @@ uv run python scripts/verify_docs.py      # 真窗口里逐页点示例
 ```
 web/                 VitePress 站点（中文在根，英文在 web/en）
 web/.vitepress/      配置 + 主题（AxonStatus / LiveDemo / custom.css）
-controller/          宿主侧示例后端（DemoController.py）
-scripts/             宿主与验证脚本（main.py / build_client.py / verify_*.py）
+src-tauri/           Rust / Tauri 客户端（宿主控制器 demo.rs）
+scripts/             验证脚本（verify_tauri.js / verify_offline.py）
 assets/              窗口图标与标记
 ```
 
@@ -49,8 +48,10 @@ assets/              窗口图标与标记
 
 ```bash
 cd web && npm install && npm run docs:build && cd ..
-uv run python scripts/build_client.py
-uv run ./build/client/dist/AxonDocs/AxonDocs --smoke   # Windows: build\client\dist\AxonDocs\AxonDocs.exe
+npx --yes @tauri-apps/cli@2 build
+# Windows: src-tauri/target/release/bundle/nsis/AxonDocs_<版本>_x64-setup.exe
+# macOS:   src-tauri/target/release/bundle/macos/AxonDocs.app
+# Linux:   npx --yes @tauri-apps/cli@2 build --no-bundle   → src-tauri/target/release/axon-docs-client
 ```
 
 ## 改了框架之后
