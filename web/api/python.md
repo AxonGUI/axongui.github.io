@@ -311,8 +311,8 @@ Rust 宿主（Tauri）的宿主侧用两个 crate：`axon-controller`（控制�
 
 ```toml [src-tauri/Cargo.toml]
 [dependencies]
-axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.15" }
-axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.15" }
+axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.16" }
+axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.16" }
 serde_json = "1"
 ```
 
@@ -407,11 +407,46 @@ axon_controller::js::set("DocsJS", "value", json!(99), 5_000)?;
 
 超时、回包解析失败或桥没装（非 Tauri 自建宿主）都返回 `Err(String)`。`js::call` 是阻塞调用，别在 Tauri 主线程里用。
 
-## 宿主侧没有的部分
+## 宿主侧服务 —— `runtime` / `store` / `events` / `assets`
 
-事件（`AxonEvent`）、Store（`AxonStore`）、跨窗口（`AxonCross`）和 `Axon.window()` 的窗口操作都由网页侧驱动：
-Rust 侧目前没有对应的宿主 API。网页发起的 `AxonEvent.dispatchPYEvent` 在 Tauri 宿主上可直接用，
-但 Rust 控制器没有向网页推事件的公开接口；外部控制器的事件推送也暂不转发。
+宿主侧（Rust 控制器）也能像 Python 宿主那样开窗、跨窗口调用、收发事件与读写 `AxonStore`，API 在 `axon_tauri_host::{runtime, store, events, assets}` 下：
+
+```rust
+use serde_json::json;
+use axon_tauri_host::{runtime, store, events};
+
+// 窗口：列表 / 开窗（页面路径相对 frontendDist）/ 关窗
+let webs = runtime::windows();
+runtime::open_window("charts", "demo/cross-window.html", "charts", 900.0, 620.0)?;
+runtime::close_window("charts")?;
+
+// 跨窗口：调某个窗口里的 JS 控制器，或广播给所有窗口
+let note = runtime::call_js("charts", "DocsJS", "note", vec![json!("hi")], 5_000)?;
+let results = runtime::broadcast_js("DocsJS", "note", vec![json!("hi")], Default::default(), &[], 5_000);
+
+// 事件：给网页推 AxonEvent（JS 侧 AxonEvent.addListener 接收），或监听网页发来的事件
+let delivered = runtime::emit("demo:cross", &[json!("hi")], &[]);
+events::on("demo:pong", |args| println!("{args:?}"));
+
+// Store：与网页 AxonStore 共用同一张表
+store::write("docs-store", "k", json!("v"));
+let v = store::read("docs-store", "k");
+```
+
+| 模块 | 函数 | 说明 |
+| --- | --- | --- |
+| `runtime` | `windows()` / `has_window(label)` | 当前窗口名（排序）/ 窗口是否存在 |
+| `runtime` | `open_window(label, page, title, width, height)` / `close_window(label)` | 开窗（加载应用内页面，重名报错）/ 关窗（不存在返回 `Ok(false)`）；自动切回主线程 |
+| `runtime` | `call_js(web, controller, func, args, timeout_ms)` / `call_js_with_kwargs(web, controller, func, args, kwargs, timeout_ms)` / `get_js(web, controller, prop, timeout_ms)` / `set_js(web, controller, prop, value, timeout_ms)` | 调/读写指定窗口里的 JS 控制器，阻塞到回包或超时 |
+| `runtime` | `broadcast_js(controller, func, args, kwargs, exclude, timeout_ms)` | 广播给所有窗口（可排除），返回 `[{web, ok, value\|error}]` |
+| `runtime` | `emit(event, args, exclude)` / `emit_to(web, event, args, timeout_ms)` | 给网页发 `AxonEvent`，返回送达窗口数 / 等单个窗口的回执 |
+| `runtime` | `run_on_main_thread(f)` / `is_main_thread()` / `main_label()` | 回 UI 主线程执行（已在主线程就地执行）/ 主窗口名 |
+| `store` | `create(id, web)` / `remove_web(id, web)` / `read(id, key)` / `write(id, key, value)` | 与网页 `AxonStore` 共用同一张表；`write` 会推 `setFromPeer` 给持有该 store 的窗口 |
+| `events` | `on(event, listener)` | 监听网页 `AxonEvent.dispatchPYEvent` 发来的事件；监听器在请求线程里调用，碰窗口请用 `run_on_main_thread` |
+| `assets` | `from_bytes(data, name)` / `from_file(path)` / `release(url)` / `count()` | 资产登记，返回 URL（Windows 上是 `http://axon.localhost/asset/…`，其余平台是 `axon://asset/…`） |
+
+`Axon.window()` 的窗口控制操作（最小化/最大化/置顶等）仍由网页侧 `window_control` 驱动；Rust 侧提供的是上面这些「宿主 → 页面」的入口。
+主窗口名由 `AXON_MAIN_LABEL` 指定，默认取 `tauri.conf.json` 的第一个窗口；`js::install` 只装在主窗口上，`web_name` 取窗口 label。
 
 ## 自检
 

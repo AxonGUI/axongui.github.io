@@ -61,7 +61,7 @@
   <h1>charts</h1>
   <span class="tag" id="webname">…</span>
   <span class="spacer"></span>
-  <span id="status">正在连接 Python…</span>
+  <span id="status">正在连接宿主…</span>
 </header>
 <main>
   <div class="side">
@@ -105,18 +105,31 @@
     logEl.prepend(li);
   }
 
+  async function waitTauriEnv() {
+    if (!window.__TAURI__ && !window.__axonHostEnv) return false;
+    const deadline = Date.now() + 15000;
+    while (Date.now() < deadline) {
+      if (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke && window.__axonHostEnv) return true;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return false;
+  }
+
   async function main() {
     if (!lib) {
       statusEl.textContent = "没加载到 axon 的产物";
       return;
     }
+    if (await waitTauriEnv()) {
+      lib.setTransport(new lib.TauriTransport());
+    }
     const info = await lib.AxonInit();
     if (!info.ready) {
-      statusEl.textContent = "纯网页模式：没有检测到 Python 后端（放客户端里打开才有意义）";
+      statusEl.textContent = "纯网页模式：没有检测到宿主（放客户端里打开才有意义）";
       return;
     }
     dot.classList.add("on");
-    statusEl.textContent = "已连上 Python";
+    statusEl.textContent = "已连上宿主";
     const env = lib.AxonChannels && lib.AxonChannels.AxonEnv;
     webnameEl.textContent = env && env.web_name ? env.web_name : "charts";
     buttons.forEach((b) => (b.disabled = false));
@@ -124,7 +137,7 @@
     // 主窗口点名调这两个控制器
     lib.AxonController.register("DocsJS", {
       note(text) {
-        addLog("in", String(text), "← Python 调用 DocsJS.note()");
+        addLog("in", String(text), "← 宿主调用 DocsJS.note()");
         return "charts 收到: " + text;
       },
     });
@@ -138,7 +151,7 @@
       },
     });
 
-    // 事件：别的窗口/ Python emit 过来
+    // 事件：别的窗口/宿主 emit 过来
     lib.AxonEvent.addListener("demo:cross", (text) => {
       addLog("in", String(text), "← 事件 demo:cross");
     });

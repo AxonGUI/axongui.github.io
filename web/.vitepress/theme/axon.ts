@@ -103,12 +103,29 @@ export async function getAxonLib(): Promise<any> {
   return libModule;
 }
 
+/**
+ * Tauri 宿主：等注入的 `window.__TAURI__` 与宿主环境（`window.__axonHostEnv`）就绪，
+ * 再把传输层切到 TauriTransport，然后才 init。纯浏览器直接跳过。
+ */
+async function bootstrapTauriTransport(lib: any): Promise<void> {
+  const w = globalThis as any;
+  if (!w.__TAURI__ && !w.__axonHostEnv) return;
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    if (w.__TAURI__?.core?.invoke && w.__axonHostEnv) break;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  if (!w.__TAURI__?.core?.invoke) return;
+  lib.setTransport(new lib.TauriTransport());
+}
+
 /** 初始化（幂等）。返回是否处于「已连上宿主」模式。 */
 export function ensureAxon(): Promise<boolean> {
   if (initPromise) return initPromise;
   initPromise = (async () => {
     try {
       const lib = await getAxonLib();
+      await bootstrapTauriTransport(lib);
       const status = await lib.AxonInit();
       // 本站消费的是 npm 上已发布的 axon-gui：1.4.1 起才有 mode，
       // 所以部署窗口期里要能容忍旧包（退回 ready 判断）。
