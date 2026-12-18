@@ -112,7 +112,8 @@ fn main() {
 ```
 
 Tauri windows are created by the host (the label in `webview_windows()` is the window name); JS cannot
-open windows on its own, and Rust controllers have no cross-window API.
+open windows on its own, and Rust controllers call across windows with `axon_tauri_host::runtime`
+(`call_js` / `broadcast_js` / `emit` / `emit_to`, since 6.0.16).
 
 </template>
 </LangTabs>
@@ -341,7 +342,7 @@ class Shell:
 
 Tauri windows can only be created by the host: use `tauri::WebviewWindowBuilder::new(app, name, url)` inside
 `.setup(|app| { … })`, or keep an `AppHandle` in a Rust controller and call it from there. On the JS side,
-`AxonCross.windows()` lists the live windows; the Rust SDK does not expose a host-side `AxonCross` API.
+`AxonCross.windows()` lists the live windows; Rust controllers can use `axon_tauri_host::runtime::{open_window, close_window, call_js}` (since 6.0.16).
 
 </template>
 </LangTabs>
