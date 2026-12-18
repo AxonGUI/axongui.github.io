@@ -215,13 +215,7 @@ impl DemoController {
         Value::Array(guard.clone())
     }
 
-    // ---------- 主线程 / 广播 ----------
-
-    #[axon]
-    fn magic_gui(&self) -> bool {
-        // 与 Python 版同义：回调是否在宿主 UI 主线程上执行。
-        runtime::run_on_main_thread(|| runtime::is_main_thread())
-    }
+    // ---------- 广播 ----------
 
     #[axon]
     fn broadcast(&self, text: String) -> Value {

@@ -63,6 +63,8 @@ const onMainThread = await Axon.DemoController.ask();
 
 <LiveDemo id="magicgui" />
 
+The "▶ Run" button on this example only appears in the PySide6 host: `AxonMagicGUI` is Qt-only, so the pywebview and Tauri clients hide it.
+
 
 ::: warning Initialise it first
 After creating `QApplication`, call `AxonMagicGUI()` once — otherwise `run()` raises

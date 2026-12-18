@@ -11,6 +11,8 @@ export interface Demo {
   title: string;
   /** 这个按钮点下去会发生什么（一句话） */
   hint: string;
+  /** 只在列出的宿主上可运行（qt / pywebview / tauri）；省略表示所有宿主都能跑 */
+  hosts?: string[];
   run: (lib: any) => Promise<string | void>;
 }
 
@@ -281,6 +283,8 @@ export const demos: Record<string, Demo> = {
   magicgui: {
     title: "回到 Qt 主线程执行",
     hint: "把一段函数送回 Qt 主线程执行，回来的结果是 true/false",
+    // 只有 PySide6 宿主有 AxonMagicGUI；pywebview / Tauri 没有 Qt 主线程
+    hosts: ["qt"],
     run: async (lib) => {
       const result = await trace(
         "Axon.DemoController.magic_gui()",

@@ -6,7 +6,11 @@
  *
  * 逻辑与 `scripts/verify_docs.py`（Qt 客户端）一致：逐页点 `.try-it__run`，读回消息流，
  * 断言每张卡片至少两条消息、只有 timeout/error 示例允许 error、客户端里没有下载引导。
+ * 另有宿主门控断言：Tauri 里没有 Qt，魔法窗口页的「运行」按钮不该出现。
  * 页面之间走 VitePress 的 SPA 导航（点侧栏链接），不整页刷新。
+ *
+ * 返回值约定：宿主把 `__axonVerify()` 的返回值当真值判断（真 → exit 0），所以这里返回
+ * boolean；完整结果通过 `axon_verify_progress` 打到 stdout（REC result {...}）。
  */
 (() => {
   const EXPECT_ERROR = new Set(["timeout", "error"]);
@@ -16,7 +20,6 @@
     "examples/py-to-js",
     "examples/event",
     "examples/store",
-    "examples/magicgui",
     "examples/broadcast",
     "examples/assets",
     "examples/multi-window",
@@ -50,7 +53,7 @@
     throw new Error("等待超时: " + label + (last ? " (" + last + ")" : ""));
   }
 
-  async function go(path) {
+  async function go(path, expectCard = true) {
     const want = "/" + path;
     const active = () =>
       document.querySelector('.VPSidebarItem.is-active a[href="' + want + '"]');
@@ -68,7 +71,7 @@
         let p = location.pathname;
         if (p.length > 1 && p.endsWith("/")) p = p.slice(0, -1);
         const onPage = p === want || p === want + ".html";
-        return onPage && active() && document.querySelector(".try-it");
+        return onPage && active() && (!expectCard || document.querySelector(".try-it"));
       },
       25000,
       "page " + path,
@@ -180,6 +183,25 @@
         await closeExtraWindows();
       }
     }
-    return { ok: failures.length === 0, pages, failures };
+    // 宿主门控：Tauri 里没有 Qt，魔法窗口示例的运行按钮不该出现（Qt 宿主才有）
+    try {
+      await go("examples/magicgui", false);
+      await sleep(300);
+      const cards = document.querySelectorAll(".try-it").length;
+      if (cards !== 0) {
+        failures.push("examples/magicgui: Tauri 宿主不该显示 Qt 专属示例（.try-it=" + cards + "）");
+      }
+      pages["examples/magicgui"] = { gated: cards === 0 };
+    } catch (error) {
+      failures.push("examples/magicgui: " + String((error && error.stack) || error));
+      pages["examples/magicgui"] = { error: String(error) };
+    }
+    const result = { ok: failures.length === 0, pages, failures };
+    try {
+      await window.__TAURI__.core.invoke("axon_verify_progress", { name: "result", ok: result });
+    } catch {
+      /* 宿主没有这个命令时不影响结论 */
+    }
+    return result.ok;
   };
 })();

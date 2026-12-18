@@ -4,6 +4,7 @@ import {
   connected,
   ensureAxon,
   getAxonLib,
+  hostKind,
   pushLog,
   setActiveSink,
   type LogEntry,
@@ -19,6 +20,11 @@ import { useStrings } from "../i18n";
  */
 const props = defineProps<{ id: string }>();
 const demo = computed(() => demos[props.id]);
+const allowed = computed(() => {
+  const current = demo.value;
+  if (!current) return false;
+  return !current.hosts || current.hosts.includes(hostKind.value);
+});
 const strings = useStrings();
 
 const entries = ref<LogEntry[]>([]);
@@ -64,7 +70,7 @@ const directionLabel = computed<Record<string, string>>(() => strings.value.dir)
 </script>
 
 <template>
-  <div v-if="demo && connected" class="try-it" :data-demo-id="id">
+  <div v-if="demo && connected && allowed" class="try-it" :data-demo-id="id">
     <div class="try-it__bar">
       <!-- 始终是同一个按钮: 运行中只改文案, 不要替换节点（外部脚本要能等它恢复） -->
       <button class="try-it__run" :class="{ 'try-it__run--ghost': expanded }" :disabled="running" @click="run">

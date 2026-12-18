@@ -87,7 +87,7 @@ jobs:
           else
             npx --yes @tauri-apps/cli@2 build --no-bundle
           fi
-      - name: 自检（逐页点示例卡，13 页 35 张卡）
+      - name: 自检（逐页点示例卡）
         shell: bash
         env:
           AXON_VERIFY: "1"
