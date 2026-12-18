@@ -350,11 +350,27 @@ export const demos: Record<string, Demo> = {
         if (now.includes("charts")) break;
         await sleep(120);
       }
+      // windows() 只说明宿主已经把窗口建出来：它的页面可能还在加载、控制器还没注册。
+      // 再等它能回一次话（Peer.whoami），接下来的点名调用才不会落空。
+      let ready = false;
+      while (performance.now() - t0 < 8000) {
+        try {
+          if ((await lib.AxonCross.web("charts").Peer.whoami()) === "charts") {
+            ready = true;
+            break;
+          }
+        } catch {
+          /* 页面还没就绪，继续等 */
+        }
+        await sleep(120);
+      }
       const ms = Math.round(performance.now() - t0);
       pushLog({
-        kind: "info",
+        kind: ready ? "info" : "error",
         title: `AxonCross.windows() → ${JSON.stringify(now)}`,
-        detail: "第二个窗口已连上，接下来可以点名调它",
+        detail: ready
+          ? "第二个窗口已连上，接下来可以点名调它"
+          : "第二个窗口 8s 内没有回话（页面可能没加载完）",
         ms,
       });
       return `窗口：${now.join(" / ")}`;

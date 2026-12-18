@@ -307,6 +307,11 @@ async function pingCharts() {
 
 `AxonCross.windows()`（JS / Python 都一样）返回**现在还开着**的窗口名。
 
+窗口一被宿主建出来就在表里，但这不代表它页面里的控制器已经注册好：刚开完窗就点名调用可能落空
+（Python 宿主立刻报 ``web `charts` 还没有 AxonPYCall 通道``，Tauri 宿主会等到超时报
+`cross_call_failed: Peer.ping 在 10s 内没有回包`）。先等对方回一次话（例如轮询调一次它的方法）
+再正式调用。
+
 窗口关闭时会自动从表里摘掉；对已经关掉的窗口发起调用会立刻失败，而不是一直挂着：
 
 ```
