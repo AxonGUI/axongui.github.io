@@ -355,7 +355,14 @@ export const demos: Record<string, Demo> = {
       let ready = false;
       while (performance.now() - t0 < 8000) {
         try {
-          if ((await lib.AxonCross.web("charts").Peer.whoami()) === "charts") {
+          // 探针套短超时：页面还没起来时这次调用会落空，不能等宿主默认的 10s。
+          const who = await lib.AxonCross.call({
+            web: "charts",
+            controller: "Peer",
+            func: "whoami",
+            timeout: 400,
+          });
+          if (who === "charts") {
             ready = true;
             break;
           }
