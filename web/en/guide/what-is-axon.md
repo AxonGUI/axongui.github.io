@@ -182,7 +182,7 @@ side unchanged).
 | Backend | Python (PySide6 / pywebview host) or Rust (Tauri host) | Node | Rust | Python |
 | Ship another runtime | no (the host is Python or Rust; the WebView is Qt WebEngine or the system WebView) | yes | no (system WebView) | no |
 | Two-way calls | built in (host ↔ JS, same semantics on all three hosts) | roll your own IPC | commands/events | mostly one-way |
-| Cross-window calls | built in (`AxonCross`: web / broadcast / emit) | relay via the main process, DIY | event broadcast, DIY | not built in |
+| Cross-window calls | built in (`AxonCross`: web / broadcast / emit) | relay via the main process, DIY | `emit` broadcast available; direct cross-window calls DIY | not built in |
 | Transport | automatic batching, large-string gzip, `axon://` asset URLs, local Store reads | DIY | DIY | DIY |
 | Bundle size | large on the PySide6 host (≈220 MB with Qt) | large | small | medium |
 

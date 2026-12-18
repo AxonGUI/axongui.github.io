@@ -177,7 +177,7 @@ Electron / Tauri / pywebview / QWebChannel 都要在两侧各写一次名字、�
 | 界面 | 任何网页 | 任何网页 | 任何网页 | 任何网页 |
 | 多一套运行时 | 否（宿主是 Python 或 Rust；WebView 用 Qt WebEngine 或系统 WebView）| 要 Node/Chromium | 否（用系统 WebView） | 否 |
 | 双向调用 | 内置（宿主 ↔ JS 互相调，三宿主同语义）| IPC 自己封 | command / event 自己封 | 单向为主 |
-| 跨窗口调用 | 内置（`AxonCross`：web / broadcast / emit）| 经主进程转发，自己封 | 事件广播，自己封 | 无内置 |
+| 跨窗口调用 | 内置（`AxonCross`：web / broadcast / emit）| 经主进程转发，自己封 | `emit` 事件广播可用；跨窗口直接调用自己封 | 无内置 |
 | 传输优化 | 自动合批、大字符串 gzip、`axon://` 资源 URL、Store 本地读 | 自己处理 | 自己处理 | 自己处理 |
 | 打包体积 | 大（PySide6 宿主 ≈220 MB，带 Qt）| 大 | 小 | 中 |
 
