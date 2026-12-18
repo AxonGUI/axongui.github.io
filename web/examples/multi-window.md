@@ -37,6 +37,8 @@ await AxonCross.web("charts").Series.reload("600s");
 
 Tauri 的 Rust 控制器在宿主侧没有跨窗口 API（`AxonCross` 只在 JS 侧与 Python 宿主侧可用）；Tauri 上从 JS 侧用左列即可。
 
+<AppOnly>
+
 ## 点一下试试（会真的再开一个窗口）
 
 下面这些按钮不是动画演示：点第一个，真的会在你屏幕上再开一个 `charts` 窗口——
@@ -50,6 +52,10 @@ Tauri 的 Rust 控制器在宿主侧没有跨窗口 API（`AxonCross` 只在 JS 
 `charts` 窗口里也有按钮：在那边点「回调主窗口」，这个页面上的「别的窗口调到我这里」会立刻多一条；
 在这个页面点上面第二个按钮，`charts` 窗口的日志会多一条「收到 Peer.ping」。
 :::
+
+</AppOnly>
+
+## 跨窗口调用示例
 
 ```js twoslash
 // @noErrors
@@ -82,10 +88,14 @@ await AxonCross.emit("demo:cross", "事件：来自 AxonDocs");
 
 <LiveDemo id="crossClose" />
 
+<AppOnly>
+
 ::: tip 看两个窗口
 点开 `charts` 窗口再点上面第二个按钮：`charts` 那边会立刻多一条日志
 （`DocsJS.note` 被调用了），本站这边显示的是回执。
 :::
+
+</AppOnly>
 
 ## 调指定窗口
 
