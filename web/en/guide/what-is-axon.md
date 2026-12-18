@@ -184,7 +184,7 @@ side unchanged).
 | Two-way calls | built in (host ↔ JS, same semantics on all three hosts) | roll your own IPC | commands/events | mostly one-way |
 | Cross-window calls | built in (`AxonCross`: web / broadcast / emit) | relay via the main process, DIY | `emit` broadcast available; direct cross-window calls DIY | not built in |
 | Transport | automatic batching, large-string gzip, `axon://` asset URLs, local Store reads | DIY | DIY | DIY |
-| Bundle size | large on the PySide6 host (≈220 MB with Qt) | large | small | medium |
+| Bundle size | depends on the host: PySide6 large (bundles Qt WebEngine); pywebview medium (system WebView + Python runtime); Tauri small (system WebView + Rust binary) | large | small | medium |
 
 Each host trades differently — see the [host capability matrix](/en/guide/hosts): PySide6 has the fullest
 capabilities, pywebview keeps Python with a system WebView, Tauri gives you a Rust host with the smallest bundle.

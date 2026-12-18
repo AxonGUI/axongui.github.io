@@ -179,7 +179,7 @@ Electron / Tauri / pywebview / QWebChannel 都要在两侧各写一次名字、�
 | 双向调用 | 内置（宿主 ↔ JS 互相调，三宿主同语义）| IPC 自己封 | command / event 自己封 | 单向为主 |
 | 跨窗口调用 | 内置（`AxonCross`：web / broadcast / emit）| 经主进程转发，自己封 | `emit` 事件广播可用；跨窗口直接调用自己封 | 无内置 |
 | 传输优化 | 自动合批、大字符串 gzip、`axon://` 资源 URL、Store 本地读 | 自己处理 | 自己处理 | 自己处理 |
-| 打包体积 | 大（PySide6 宿主 ≈220 MB，带 Qt）| 大 | 小 | 中 |
+| 打包体积 | 按宿主：PySide6 大（带 Qt WebEngine）；pywebview 中（系统 WebView + Python 运行时）；Tauri 小（系统 WebView + Rust 二进制）| 大 | 小 | 中 |
 
 宿主各有取舍，见[宿主能力矩阵](/guide/hosts)：要能力最全用 PySide6，要系统 WebView 但仍用 Python 用 pywebview，要 Rust 宿主、体积最小用 Tauri。
 如果你的逻辑全在 JS 里，[Electron](https://www.electronjs.org/) 更直接。
