@@ -20,7 +20,28 @@ jobs:
     name: 判断是否需要重建客户端
     runs-on: ubuntu-24.04
     outputs:
-      client:
+      client: ${{ steps.changed.outputs.client }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: changed
+        run: |
+          if [ "${{ inputs.force_client }}" = "true" ]; then
+            echo "client=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          prev=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
+          if [ -z "$prev" ]; then echo "client=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if git diff --name-only "$prev"..HEAD | grep -qE '^(src-tauri/|scripts/verify_tauri\.js|web/public/|web/package(-lock)?\.json|web/\.vitepress/(config\.mts|theme/))'; then
+            echo "client=true" >> "$GITHUB_OUTPUT"
+          elif git diff "$prev"..HEAD -- pyproject.toml | grep -qE '^[-+]dependencies'; then
+            echo "client=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "client=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::本次 tag 只改了站点内容，跳过客户端构建（需要时 dispatch 时勾 force_client）"
+          fi
+
+  client:
     name: 客户端 ${{ matrix.os }}
     needs: changes
     if: needs.changes.outputs.client == 'true'
