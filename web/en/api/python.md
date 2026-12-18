@@ -326,8 +326,8 @@ tag like the official Tauri template (the tag matches the framework version):
 
 ```toml [src-tauri/Cargo.toml]
 [dependencies]
-axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.16" }
-axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.16" }
+axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.17" }
+axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.17" }
 serde_json = "1"
 ```
 
