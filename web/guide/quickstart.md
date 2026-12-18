@@ -333,7 +333,7 @@ cd ../src-tauri && cargo run --release
 
 ## 下一步
 
-- [调用 Python / Rust 方法](/examples/call)：参数、关键字参数、超时、异常
+- [调用宿主方法（Python / Rust）](/examples/call)：参数、关键字参数、超时、异常
 - [读写属性](/examples/property)：属性怎么双向同步
 - [从宿主调 JS](/examples/py-to-js)：反方向的调用
 - [事件](/examples/event)：不等返回值的那种通知

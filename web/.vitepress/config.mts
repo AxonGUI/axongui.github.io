@@ -178,9 +178,9 @@ const sidebarZh = [
         text: "基础",
         collapsed: false,
         items: [
-          { text: "调用 Python 方法", link: "/examples/call" },
-          { text: "读写 Python 属性", link: "/examples/property" },
-          { text: "从 Python 调 JS", link: "/examples/py-to-js" },
+          { text: "调用宿主方法", link: "/examples/call" },
+          { text: "读写宿主属性", link: "/examples/property" },
+          { text: "从宿主调 JS", link: "/examples/py-to-js" },
           { text: "事件（两个方向）", link: "/examples/event" },
         ],
       },
@@ -247,9 +247,9 @@ const sidebarEn = [
   {
     text: "Live examples",
     items: [
-      { text: "Calling Python", link: "/en/examples/call" },
+      { text: "Calling the host", link: "/en/examples/call" },
       { text: "Reading & writing properties", link: "/en/examples/property" },
-      { text: "Calling JS from Python", link: "/en/examples/py-to-js" },
+      { text: "Calling JS from the host", link: "/en/examples/py-to-js" },
       { text: "Events", link: "/en/examples/event" },
       { text: "Cross-side store", link: "/en/examples/store" },
       { text: "Magic window (Qt UI)", link: "/en/examples/magicgui" },
@@ -302,7 +302,7 @@ export default defineConfig({
     root: {
       label: "简体中文",
       lang: "zh-CN",
-      description: "用 Python 写后端、用 Web 写界面的混合桌面框架",
+      description: "用宿主代码（Python / Rust）写后端、用 Web 写界面的混合桌面框架",
       themeConfig: {
         // 统一的项目标记: 与 exe/窗口图标、模板页 favicon 同一个母版 assets/axon-mark.svg
         logo: "/favicon.svg",
@@ -334,7 +334,7 @@ export default defineConfig({
       label: "English",
       lang: "en-US",
       link: "/en/",
-      description: "Write the backend in Python, the interface in HTML/CSS/JS.",
+      description: "Write the backend in Python or Rust, the interface in HTML/CSS/JS.",
       themeConfig: {
         logo: "/favicon.svg",
         siteTitle: "Axon",

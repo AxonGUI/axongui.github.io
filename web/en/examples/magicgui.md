@@ -1,6 +1,6 @@
 # Magic window: run code on the Qt thread
 
-<span class="channel-tag">PY → GUI · main thread</span>
+<span class="channel-tag">host → GUI · main thread</span>
 
 Controller methods **do not run on the Qt main thread** — a plain `def` runs on a worker pool and
 `async def` runs on the asyncio event loop. So you cannot call `QMessageBox.information(...)` or

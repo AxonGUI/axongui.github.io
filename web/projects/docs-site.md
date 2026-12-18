@@ -2,7 +2,7 @@
 
 你现在读的这个站点，本身就是用 Axon 做出来的一个完整工程：**同一份构建产物，既是普通静态网站，又能装进窗口变成一个可交互的桌面程序。**
 
-它比任何玩具例子都更接近「真实项目」——有构建、有文档结构、有中英双语、有自己的 Python 后端。所以把它放在示例工程第一位，想抄结构的话照着它抄就行。
+它比任何玩具例子都更接近「真实项目」——有构建、有文档结构、有中英双语、有自己的宿主后端。所以把它放在示例工程第一位，想抄结构的话照着它抄就行。
 
 ## 它由四部分组成
 
@@ -10,17 +10,17 @@
 | --- | --- | --- |
 | 站点内容 | `web/` | VitePress 写的说明文档，纯静态：`npm run docs:build` 出 HTML |
 | 站点主题 | `web/.vitepress/theme/` | 判断有没有后端、渲染示例卡片、显示消息流 |
-| Python 侧 | `controller/DemoController.py` | 页面能调的示例方法（加法、异步、超时、事件、Store…） |
+| 宿主侧 | `controller/DemoController.py` | 页面能调的示例方法（加法、异步、超时、事件、Store…） |
 | 窗口/打包 | `scripts/main.py`、`scripts/build_client.py` | 把同一个 `dist` 装进 `AxonGUI`，可选打成一个 exe |
 
-四者的关系：主题里的 `ensureAxon()` 决定「现在有没有 Python 后端」，`demos.ts` 描述每个示例怎么跑，`DemoController` 提供 Python 那一半，最后 `scripts/main.py` 只是给这份网页套一个窗口。
+四者的关系：主题里的 `ensureAxon()` 决定「现在有没有宿主后端」，`demos.ts` 描述每个示例怎么跑，`DemoController` 提供宿主那一半，最后 `scripts/main.py` 只是给这份网页套一个窗口。
 
 ## 三种打开方式
 
 | 怎么打开 | 看到什么 |
 | --- | --- |
 | 直接访问 [GitHub Pages 版](https://axongui.github.io/) | 纯文档：代码、说明、目录都正常，没有任何「需要后端」的提示 |
-| 下载 [AxonDocs 客户端](https://github.com/AxonGUI/axongui.github.io/releases/latest) | 每段示例下面多一个「▶ 运行这段示例」，点了真的调 Python，并逐条列出两端传了什么 |
+| 下载 [AxonDocs 客户端](https://github.com/AxonGUI/axongui.github.io/releases/latest) | 每段示例下面多一个「▶ 运行这段示例」，点了真的调宿主，并逐条列出两端传了什么 |
 | 本地 `python scripts/main.py` | 和客户端一样，只是窗口从你自己的环境起 |
 
 前两种用的是**同一份** `dist`，没有两份代码。
@@ -43,7 +43,7 @@ export function ensureAxon(): Promise<void> {
     connected.value = status.mode === "app";
     statusDetail.value = status.ready
       ? `通道对象：${status.objects.join(", ")}`
-      : "纯文档模式：没有检测到 Python 后端";
+      : "纯文档模式：没有检测到宿主后端";
   })();
   return booted;
 }
@@ -73,7 +73,7 @@ export function ensureAxon(): Promise<void> {
 1. 建一个 VitePress 站点（或者任何静态站），正常写文档；
 2. 加一个 `ensureAxon()`：动态 `import("axon-gui")` 后 `await AxonInit()`，把 `connected` 存到全局；
 3. 需要演示的地方写一个组件，`v-if="connected"` 才渲染按钮，点了调 `Axon.Xxx.yyy()`；
-4. Python 侧写一个控制器（`@AxonController("AxonDocs")`），把示例方法放进去；
+4. 宿主侧写一个控制器（`@AxonController("AxonDocs")`），把示例方法放进去；
 5. 想变成桌面程序时，`python scripts/main.py` 或 `scripts/build_client.py` 给它套个窗口——网页本身不用改。
 
 前四步不需要 Axon 也能跑；**只有第五步才用到框架**。这也是为什么「双模式」被放在示例工程里，而不是当成框架能力来讲。

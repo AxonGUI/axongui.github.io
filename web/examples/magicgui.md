@@ -1,6 +1,6 @@
 # 魔法窗口：在主线程里调 Qt
 
-<span class="channel-tag">PY → GUI · 主线程</span>
+<span class="channel-tag">宿主 → GUI · 主线程</span>
 
 控制器方法**不跑在 Qt 主线程**上 —— 普通 `def` 在线程池里，`async def` 在 asyncio 事件循环里。
 所以你不能在控制器里直接 `QMessageBox.information(...)` 或者改 `QLabel.setText(...)`：Qt 控件只能在主线程碰。

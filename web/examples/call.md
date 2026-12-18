@@ -175,7 +175,7 @@ const WEB = "MainView";
 try {
   await Axon.DemoController.fail("manual");
 } catch (err) {
-  console.error(err.message);   // 演示里是 Python 宿主：这是 Python 主动抛出的错误: manual
+  console.error(err.message);   // 演示里是 Python 宿主：这是宿主主动抛出的错误: manual
 }
 ```
 

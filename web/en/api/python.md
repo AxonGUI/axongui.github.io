@@ -104,7 +104,7 @@ view = AxonGUI("MainView", url, options={"crash_recovery": "none"})
 
 With `"none"` Axon only records the state and dispatches the event, and does not reload.
 
-## `AxonController` — letting JS call Python
+## `AxonController` — letting JS call the host
 
 ```python
 from axon import AxonController

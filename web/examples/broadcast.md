@@ -1,6 +1,6 @@
 # 广播：一次调用打到所有窗口
 
-<span class="channel-tag">PY → 所有窗口</span>
+<span class="channel-tag">宿主 → 所有窗口</span>
 
 一个进程里可以开多个窗口。`Axon.broadcast`（Python 宿主）把一次调用发给**所有还在的窗口**里
 同名对象的同名方法，每个窗口返回一个 `Future`，拿回一个列表。Tauri 上同样的事用 JS 侧的

@@ -194,7 +194,7 @@ const WEB = "MainView";
 try {
   await Axon.DemoController.fail("manual");
 } catch (err) {
-  console.error(err.message);   // in the Python demo host: raised on purpose in Python: manual
+  console.error(err.message);   // in the Python demo host: raised on purpose in the host: manual
 }
 ```
 

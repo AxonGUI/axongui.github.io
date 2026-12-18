@@ -50,21 +50,21 @@ async function trace<T>(
 
 export const demos: Record<string, Demo> = {
   call: {
-    title: "调用 Python 方法",
-    hint: "调用 Python 的 add(2, 3)，把返回值 5 拿回 JS",
+    title: "调用宿主方法",
+    hint: "调用宿主的 add(2, 3)，把返回值 5 拿回 JS",
     run: async (lib) => {
       const result = await trace(
         "Axon.DemoController.add(2, 3)",
         { controller_id: "DemoController", func: "add", args: [2, 3], kwargs: {}, type: "call" },
         () => lib.Axon.DemoController.add(2, 3),
       );
-      return result === undefined ? "" : `Python 返回 ${JSON.stringify(result)}`;
+      return result === undefined ? "" : `宿主返回 ${JSON.stringify(result)}`;
     },
   },
 
   kwargs: {
     title: "带关键字参数调用",
-    hint: "用关键字参数调 Python（b 与 label 按名字传）",
+    hint: "用关键字参数调宿主（b 与 label 按名字传）",
     run: async (lib) => {
       const payload = { b: 2, label: "hi" };
       const result = await trace(
@@ -72,13 +72,13 @@ export const demos: Record<string, Demo> = {
         { controller_id: "DemoController", func: "with_kwargs", args: [1], kwargs: payload },
         () => lib.Axon.DemoController.with_kwargs([1], payload),
       );
-      return result === undefined ? "" : `Python 收到关键字参数并返回 ${JSON.stringify(result)}`;
+      return result === undefined ? "" : `宿主收到关键字参数并返回 ${JSON.stringify(result)}`;
     },
   },
 
   async: {
     title: "调用 async 方法",
-    hint: "调用 Python 的 async def 方法，等它真的 await 完再返回",
+    hint: "调用宿主的 async def 方法，等它真的 await 完再返回",
     run: async (lib) => {
       const result = await trace(
         "Axon.DemoController.delayed('hi', 300)",
@@ -91,33 +91,33 @@ export const demos: Record<string, Demo> = {
 
   timeout: {
     title: "超时",
-    hint: "JS 只等 300ms，Python 要跑 1500ms —— 看超时怎么报",
+    hint: "JS 只等 300ms，宿主侧要跑 1500ms —— 看超时怎么报",
     run: async (lib) => {
       await trace(
         "Axon.DemoController.slow([1500], {}, 300)   ← 只等 300ms",
         { controller_id: "DemoController", func: "slow", args: [1500], kwargs: {}, timeout: 300 },
         () => lib.Axon.DemoController.slow([1500], {}, 300),
       );
-      return "Python 那次 1500ms 的调用还在跑，只是 JS 侧不再等它。";
+      return "宿主那次 1500ms 的调用还在跑，只是 JS 侧不再等它。";
     },
   },
 
   error: {
-    title: "Python 抛异常",
-    hint: "Python 抛 ValueError，JS 侧接住成一个 reject",
+    title: "宿主抛异常",
+    hint: "宿主抛 ValueError，JS 侧接住成一个 reject",
     run: async (lib) => {
       await trace(
         "Axon.DemoController.fail('manual')",
         { controller_id: "DemoController", func: "fail", args: ["manual"], kwargs: {} },
         () => lib.Axon.DemoController.fail("manual"),
       );
-      return "Python 抛的 ValueError 已经变成 JS 侧的 rejected promise（消息见上），try/catch 就能接住。";
+      return "宿主抛的 ValueError 已经变成 JS 侧的 rejected promise（消息见上），try/catch 就能接住。";
     },
   },
 
   property: {
-    title: "读写 Python 属性",
-    hint: "读一个 Python 属性（要 await），再写一个新值，再读回来",
+    title: "读写宿主属性",
+    hint: "读一个宿主属性（要 await），再写一个新值，再读回来",
     run: async (lib) => {
       const before = await trace(
         "await Axon.DemoController.counter   ← 读属性",
@@ -141,8 +141,8 @@ export const demos: Record<string, Demo> = {
   },
 
   pyToJs: {
-    title: "Python 调用 JS 方法",
-    hint: "让 Python 反过来调 JS 的 DocsJS.mirror() 并拿到结果",
+    title: "宿主调用 JS 方法",
+    hint: "让宿主反过来调 JS 的 DocsJS.mirror() 并拿到结果",
     run: async (lib) => {
       const result = await trace(
         "Axon.DemoController.call_js_mirror({ hello: 'from python' })",
@@ -158,8 +158,8 @@ export const demos: Record<string, Demo> = {
   },
 
   pyToJsProperty: {
-    title: "Python 读写 JS 属性",
-    hint: "让 Python 读/写 JS 侧的一个属性",
+    title: "宿主读写 JS 属性",
+    hint: "让宿主读/写 JS 侧的一个属性",
     run: async (lib) => {
       const read = await trace(
         "Axon.DemoController.read_js_value()",
@@ -182,8 +182,8 @@ export const demos: Record<string, Demo> = {
   },
 
   eventPyToJs: {
-    title: "Python 派发事件 → JS",
-    hint: "Python 发一个事件，JS 侧监听器收到",
+    title: "宿主派发事件 → JS",
+    hint: "宿主发一个事件，JS 侧监听器收到",
     run: async (lib) => {
       const received: unknown[] = [];
       const listener = (text: unknown) => {
@@ -203,8 +203,8 @@ export const demos: Record<string, Demo> = {
   },
 
   eventJsToPy: {
-    title: "JS 派发事件 → Python",
-    hint: "JS 发一个事件，Python 侧监听器记下参数",
+    title: "JS 派发事件 → 宿主",
+    hint: "JS 发一个事件，宿主侧监听器记下参数",
     run: async (lib) => {
       await trace(
         "AxonEvent.dispatchPYEvent({ type: 'demo:pong', args: [1, 2, 3] })",
@@ -217,13 +217,13 @@ export const demos: Record<string, Demo> = {
         { controller_id: "DemoController", func: "get_pong", args: [] },
         () => lib.Axon.DemoController.get_pong(),
       );
-      return `Python 记录到的事件参数：${JSON.stringify(result)}`;
+      return `宿主记录到的事件参数：${JSON.stringify(result)}`;
     },
   },
 
   stream: {
     title: "长任务进度推送",
-    hint: "Python 连发 4 条进度事件，JS 逐条收到",
+    hint: "宿主连发 4 条进度事件，JS 逐条收到",
     run: async (lib) => {
       const steps: unknown[] = [];
       const listener = (data: unknown) => {
@@ -244,13 +244,13 @@ export const demos: Record<string, Demo> = {
 
   store: {
     title: "跨端 Store",
-    hint: "JS 写一个键、Python 读，Python 再写一个键、JS 读",
+    hint: "JS 写一个键、宿主读，宿主再写一个键、JS 读",
     run: async (lib) => {
       const store = new lib.AxonStore("docs-store");
       const written = "from-js-" + Math.random().toString(36).slice(2, 7);
       pushLog({
         kind: "js2py",
-        title: "store.set('docs:key', ...)   ← Python 侧同步收到",
+        title: "store.set('docs:key', ...)   ← 宿主侧同步收到",
         payload: { value: written },
       });
       store.set("docs:key", written);
@@ -269,12 +269,12 @@ export const demos: Record<string, Demo> = {
       const back = store.get("docs:key2");
       pushLog({
         kind: "py2js",
-        title: "Python 写入后，JS 侧读到",
+        title: "宿主写入后，JS 侧读到",
         payload: { "docs:key2": back },
       });
-      return `JS 写入 ${JSON.stringify(written)}，Python 读到 ${JSON.stringify(
+      return `JS 写入 ${JSON.stringify(written)}，宿主读到 ${JSON.stringify(
         seenByPy,
-      )}；Python 写 docs:key2，JS 读到 ${JSON.stringify(back)}`;
+      )}；宿主写 docs:key2，JS 读到 ${JSON.stringify(back)}`;
     },
   },
 
@@ -306,7 +306,7 @@ export const demos: Record<string, Demo> = {
       pushLog({
         kind: "info",
         title: `fetch(axon://) → ${buf.byteLength.toLocaleString()} 字节，${ms}ms`,
-        detail: "这条 URL 由 Python 登记，数据没经过通道",
+        detail: "这条 URL 由宿主登记，数据没经过通道",
         result: { url, mime: res.headers.get("content-type"), ms },
       });
       return `${(buf.byteLength / 1e6).toFixed(1)} MB 从 axon:// 取回，耗时 ${ms}ms`;

@@ -5,7 +5,7 @@ import { currentLang, stringsFor } from "./i18n";
  * 文档站的 Axon 运行时状态。
  *
  * 同一份页面既可以在普通浏览器里当纯说明书（AxonInit 返回 connected:false），
- * 也可以在 AxonGUI 窗口里当可交互示例（通道连通后按钮可直接调 Python）。
+ * 也可以在宿主窗口里当可交互示例（通道连通后按钮可直接调宿主）。
  */
 export type LogKind = "js2py" | "py2js" | "event" | "info" | "error";
 
@@ -55,7 +55,7 @@ export function clearLogs() {
   logs.value = [];
 }
 
-/** 页面里替 Python 端准备的一个 JS 控制器，用来演示 Python → JS 方向。 */
+/** 页面里替宿主端准备的一个 JS 控制器，用来演示 宿主 → JS 方向。 */
 function createDocsJsController() {
   return {
     value: 7,
@@ -96,14 +96,14 @@ export async function getAxonLib(): Promise<any> {
         kind: "event",
         title: "收到跨窗口事件 demo:cross",
         payload: text,
-        detail: "由另一个窗口经 Python 转发过来",
+        detail: "由另一个窗口经宿主转发过来",
       });
     });
   }
   return libModule;
 }
 
-/** 初始化（幂等）。返回是否处于「已连上 Python」模式。 */
+/** 初始化（幂等）。返回是否处于「已连上宿主」模式。 */
 export function ensureAxon(): Promise<boolean> {
   if (initPromise) return initPromise;
   initPromise = (async () => {

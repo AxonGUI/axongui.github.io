@@ -8,7 +8,7 @@ https://axongui.github.io/ 的源码。独立于框架仓库，消费的是 PyPI
 | 形态 | 打开方式 | 表现 |
 | --- | --- | --- |
 | 纯说明书 | 浏览器直接访问（线上站、`npm run docs:dev`） | 只有文字和代码，没有任何按钮 |
-| 可交互 | `python scripts/main.py`（在 AxonGUI 窗口里） | 每个示例下面出现「▶ 运行这段示例」，点了真的调 `controller/` 里的 Python，并把两端消息逐条列出来 |
+| 可交互 | `python scripts/main.py`（在宿主窗口里） | 每个示例下面出现「▶ 运行这段示例」，点了真的调 `controller/` 里的宿主控制器，并把两端消息逐条列出来 |
 
 判据是同一份前端产物：`AxonInit()` 返回 `{ connected: false }` 就是纯说明书，`{ connected: true }` 才挂上可交互那层。
 
@@ -40,7 +40,7 @@ uv run python scripts/verify_docs.py      # 真窗口里逐页点示例
 ```
 web/                 VitePress 站点（中文在根，英文在 web/en）
 web/.vitepress/      配置 + 主题（AxonStatus / LiveDemo / custom.css）
-controller/          Python 侧示例后端（DemoController.py）
+controller/          宿主侧示例后端（DemoController.py）
 scripts/             宿主与验证脚本（main.py / build_client.py / verify_*.py）
 assets/              窗口图标与标记
 ```

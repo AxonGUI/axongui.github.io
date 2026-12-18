@@ -7,25 +7,32 @@ and the two can call each other — in code it looks like a local function call:
 
 ::: code-group
 
-```js [JS → Python]
+```js [JS → host]
 const total = await Axon.Cart.total("CNY");
 ```
 
-```python [Python → JS]
+```python [host → JS (Python)]
 Axon("MainView").Chart.redraw([1, 2, 3])
 ```
 
+```rust [host → JS (Rust)]
+use axon_controller::js;
+
+js::call("MainView", "Chart.redraw", vec![serde_json::json!([1, 2, 3])], 5000)?;
+```
+
 :::
+
+"Host" here means the process that owns the window and the logic: Python can open it with PySide6 or pywebview, Rust with Tauri 2 — and to the web page all three are the same API (differences are in the [host capability matrix](/en/guide/hosts)).
 
 No IPC protocol to hand-write, no JSON plumbing, no glue for "how do I put a frontend build inside a window".
 
 ## What problem it solves
 
-- **You want Python's libraries, not widget layouts.** Data, files, serial ports, models live in Python;
+- **You want Python's or Rust's libraries, not widget layouts.** Data, files, serial ports, models live in the host;
   the UI should be HTML/CSS, not a widget tree.
 - **You want the web ecosystem without a second runtime.** The host opens the window, reads local files,
-  spawns processes (Python via the PySide6 or pywebview host, or Rust via the Tauri host).
-  No Electron-style "main + renderer + bundler" stack.
+  spawns processes. No Electron-style "main + renderer + bundler" stack.
 - **You want a window, not a browser.** The result is a double-clickable desktop app with an icon,
   optional custom window chrome and native menus — and the same page can also be deployed as a plain
   documentation site (this site is exactly that).
@@ -34,7 +41,7 @@ No IPC protocol to hand-write, no JSON plumbing, no glue for "how do I put a fro
 
 | Package / repo | Role | Required |
 | --- | --- | --- |
-| [`axon-gui`](https://pypi.org/project/axon-gui/) (Python + npm) | Runtime: window, channels, `Axon` sugar, events, Store, cross-window | yes |
+| [`axon-gui`](https://pypi.org/project/axon-gui/) (Python + npm) | Runtime: channels, `Axon` sugar, events, Store, cross-window (a Python package and a JS package) | yes |
 | [`axon-shell`](https://github.com/AxonGUI/AxonShell) | Optional chrome: frameless window, drag/resize hit-testing, window controls, native menus | for custom title bars |
 | [`templates`](https://github.com/AxonGUI/templates) | 10 starters: PySide6 / pywebview / Tauri × Vue 3 / React 19 / Angular 22, plus pywebview-vanilla | `axon-gui init` for Python-host templates; clone the repo for Tauri |
 

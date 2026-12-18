@@ -10,7 +10,7 @@ That is why it lives with the example projects and not with the framework capabi
 :::
 
 The framework gives you exactly one thing for this: an async init function that tells you whether a
-Python backend is present.
+host backend is present.
 
 ## How to write the page
 
@@ -20,13 +20,13 @@ import { Axon, AxonInit, isAxonReady } from "axon-gui";
 const status = await AxonInit();
 
 if (status.mode === "app") {
-  // desktop mode: Python is reachable
+  // desktop mode: the host is reachable
   const data = await Axon.Backend.load();
   render(data);
 } else {
   // web mode: use sample data, or show documentation only
   render(demoData);
-  console.log("no Python backend:", status.reason);
+  console.log("no host backend:", status.reason);
 }
 ```
 
@@ -34,9 +34,9 @@ What `AxonInit()` returns:
 
 | Field | Meaning |
 | --- | --- |
-| `connected` | whether QWebChannel connected |
+| `connected` | whether the host channel connected |
 | `ready` | connected **and** all three channel objects are present (safe to call) |
-| `reason` | why it failed: `"no-qt-transport"` (no Qt channel in the browser), `"retry-exhausted"` (connected but timed out) |
+| `reason` | why it failed: `"no-qt-transport"` (no host channel in the browser; legacy name kept), `"retry-exhausted"` (connected but timed out) |
 | `objects` | the channel object names actually received, useful for debugging |
 | `error` | the exception message on failure |
 
@@ -49,7 +49,7 @@ Calling `Axon.Xxx.yyy()` without a channel either throws or waits forever. So **
 the backend belongs behind `connected`**:
 
 ```html [index.html]
-<button id="run" hidden>Call Python</button>
+<button id="run" hidden>Call the host</button>
 
 <script type="module">
   import { Axon, AxonInit } from "axon-gui";
@@ -78,7 +78,7 @@ The pages you are reading are the same codebase in both modes:
 - Open in a browser (or the [GitHub Pages build](https://axongui.github.io/)): pure documentation.
   The code samples are readable and there is no "backend required" message anywhere.
 - Open with the [AxonDocs client](https://github.com/AxonGUI/axongui.github.io/releases/latest): every sample gets a
-  "Run this example" button. Clicking it really calls Python and lists, step by step, what went over the
+  "Run this example" button. Clicking it really calls the host and lists, step by step, what went over the
   wire in both directions.
 
 ## Key points
