@@ -29,6 +29,8 @@ No IPC protocol to hand-write, no JSON plumbing, no glue for "how do I put a fro
 
 ## What problem it solves
 
+Three common starting points:
+
 - **You want Python's or Rust's libraries, not widget layouts.** Data, files, serial ports, models live in the host;
   the UI should be HTML/CSS, not a widget tree.
 - **You want the web ecosystem without a second runtime.** The host opens the window, reads local files,
@@ -36,6 +38,29 @@ No IPC protocol to hand-write, no JSON plumbing, no glue for "how do I put a fro
 - **You want a window, not a browser.** The result is a double-clickable desktop app with an icon,
   optional custom window chrome and native menus — and the same page can also be deployed as a plain
   documentation site (this site is exactly that).
+
+Once the window exists, the real work is how the page and the host talk to each other. Axon makes that layer a
+default part of the framework:
+
+- **Both sides call each other like local objects.** The page calls a host method with
+  `await Axon.Cart.total("CNY")`; the host calls a page function with `Axon("MainView").Chart.redraw([1, 2, 3])`.
+  Methods, properties, events, keyword arguments, exceptions and timeouts all have first-class semantics —
+  no channel names, JSON plumbing or bridge code to write.
+- **Cross-window calls are built in.** `AxonCross.web("charts").Series.reload()` calls another window's JS
+  directly, `AxonCross.broadcast(...)` sends to all windows at once, and `emit` / `emitTo` emit cross-window
+  events. The host owns the window table; pages do not build their own channels.
+- **Transport optimisation is automatic.** Calls made in the same event-loop turn are coalesced into one message;
+  strings ≥ 256 KB are gzip-compressed automatically (when both sides support it); large blobs — images, PDFs,
+  video — are served as `axon://` asset URLs that the browser reads directly, never through the channel or
+  base64; Store reads hit a local cache and only writes send a message; window-state events are coalesced over
+  60 ms.
+- **One page, three hosts.** The same page has the same semantics on PySide6, pywebview and Tauri; Python
+  controller code is shared between PySide6 and pywebview (only the few lines that open the window differ).
+  Host capability differences are declared in `Axon.caps` — see the [host capability matrix](/en/guide/hosts).
+- **Out-of-process controllers.** An existing Node / Go / C# / Rust service wrapped in an SDK is callable as
+  `await Axon.Echo.add(1, 2)`; a crash only affects in-flight requests and the next call respawns it.
+- **Types follow the interface.** `axon-gui types` generates frontend TypeScript types from Python controllers
+  and Python stubs from JS controllers.
 
 ## What it is made of
 
@@ -56,6 +81,100 @@ For `await Axon.Cart.total("CNY")`:
 
 Details (threading, lazy properties, events, Store) are in [Architecture](/en/guide/architecture).
 
+## The same async call, in each framework
+
+"`await` a host method from the page" — the minimal code for the same call in each framework:
+
+### Page side
+
+::: code-group
+
+```js [Axon]
+const total = await Axon.Cart.total("CNY");
+```
+
+```js [Electron]
+const total = await window.cart.total("CNY");   // preload: exposeInMainWorld("cart", …)
+```
+
+```js [Tauri]
+import { invoke } from "@tauri-apps/api/core";
+const total = await invoke("cart_total", { currency: "CNY" });
+```
+
+```js [pywebview]
+const total = await window.pywebview.api.cart_total("CNY");
+```
+
+```js [Qt WebChannel]
+new QWebChannel(qt.webChannelTransport, (channel) => {
+  channel.objects.cart.total("CNY", (total) => { /* callback, not a Promise */ });
+});
+```
+
+:::
+
+### Host side
+
+::: code-group
+
+```python [Axon]
+from axon import AxonController
+
+@AxonController("Cart")
+class Cart:
+    def total(self, currency: str) -> float:
+        return sum(price(row, currency) for row in rows)
+```
+
+```js [Electron]
+// main.js — register the channel
+ipcMain.handle("cart:total", async (_event, currency) => total(currency));
+// preload.js — expose it to the page
+contextBridge.exposeInMainWorld("cart", {
+  total: (currency) => ipcRenderer.invoke("cart:total", currency),
+});
+```
+
+```rust [Tauri]
+#[tauri::command]
+async fn cart_total(currency: String) -> Result<f64, String> {
+    Ok(total(&currency))
+}
+// register in invoke_handler
+tauri::Builder::default().invoke_handler(tauri::generate_handler![cart_total]);
+```
+
+```python [pywebview]
+import webview
+
+class Api:
+    def cart_total(self, currency):
+        return total(currency)
+
+webview.create_window("Shop", "index.html", js_api=Api())
+```
+
+```python [Qt WebChannel]
+from PySide6.QtCore import QObject, Slot
+
+class Cart(QObject):
+    @Slot(str, result=float)
+    def total(self, currency):
+        return total(currency)
+
+channel = QWebChannel()
+channel.registerObject("cart", Cart())
+view.page().setWebChannel(channel)
+```
+
+:::
+
+Electron / Tauri / pywebview / QWebChannel each require the name, parameters and bridge to be written on both
+sides. On the Axon page side it is one `await`, and on the host side only the business function itself
+(the Rust host is the same: an `#[axon]` method in an `#[axon_controller::controller]` impl, with the page
+side unchanged).
+
 ## How it compares to Electron / Tauri / pywebview
 
 | | Axon | Electron | Tauri | pywebview |
@@ -63,6 +182,8 @@ Details (threading, lazy properties, events, Store) are in [Architecture](/en/gu
 | Backend | Python (PySide6 / pywebview host) or Rust (Tauri host) | Node | Rust | Python |
 | Ship another runtime | no (the host is Python or Rust; the WebView is Qt WebEngine or the system WebView) | yes | no (system WebView) | no |
 | Two-way calls | built in (host ↔ JS, same semantics on all three hosts) | roll your own IPC | commands/events | mostly one-way |
+| Cross-window calls | built in (`AxonCross`: web / broadcast / emit) | relay via the main process, DIY | event broadcast, DIY | not built in |
+| Transport | automatic batching, large-string gzip, `axon://` asset URLs, local Store reads | DIY | DIY | DIY |
 | Bundle size | large on the PySide6 host (≈220 MB with Qt) | large | small | medium |
 
 Each host trades differently — see the [host capability matrix](/en/guide/hosts): PySide6 has the fullest
