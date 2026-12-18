@@ -171,4 +171,4 @@ Tauri 的 `axon_tauri_host::assets` 不做自动回收（没有 TTL / 预算）�
 
 ## 和压缩的关系
 
-跨端传 **字符串** 时，超过 256 KB 会自动 gzip（见[调用 Python 方法](/examples/call)里的接口说明），所以文本类大 payload 不用你操心；`bytes` 走 `axon://`，两者互补。
+跨端传 **字符串** 时，超过 256 KB 会自动 gzip（见[调用宿主方法](/examples/call)里的接口说明），所以文本类大 payload 不用你操心；`bytes` 走 `axon://`，两者互补。

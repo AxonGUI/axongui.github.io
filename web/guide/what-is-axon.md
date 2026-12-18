@@ -7,23 +7,31 @@ Axon 是一个混合桌面框架：一个宿主进程负责逻辑（Python 或 R
 
 ::: code-group
 
-```js [JS 调 Python]
+```js [JS 调宿主]
 const total = await Axon.Cart.total("CNY");
 ```
 
-```python [Python 调 JS]
+```python [宿主调 JS（Python）]
 Axon("MainView").Chart.redraw([1, 2, 3])
 ```
 
+```rust [宿主调 JS（Rust）]
+use axon_controller::js;
+
+js::call("MainView", "Chart.redraw", vec![serde_json::json!([1, 2, 3])], 5000)?;
+```
+
 :::
+
+这里的「宿主」就是拥有窗口和逻辑的那个进程：Python 可以用 PySide6 或 pywebview 起窗口，Rust 可以用 Tauri 2 起窗口；对网页来说三者是同一套 API（差异见[宿主能力矩阵](/guide/hosts)）。
 
 没有 IPC 协议要手写，没有 JSON 序列化要自己拼，也没有「前端构建产物怎么塞进窗口」这一层胶水。
 
 ## 它解决什么问题
 
-- **想用 Python 的库，又不想用控件库摆界面。** 数据处理、文件、串口、模型、爬虫都在 Python 里；
+- **想用 Python / Rust 的库，又不想用控件库摆界面。** 数据处理、文件、串口、模型、爬虫都在宿主里；
   界面想用 HTML/CSS 写，而不是控件布局。
-- **想用 Web 生态，又不想多养一套 Node 运行时。** 宿主直接起窗口、读本地文件、开子进程（Python 用 PySide6 / pywebview 宿主，也可以用 Rust 的 Tauri 宿主）；
+- **想用 Web 生态，又不想多养一套 Node 运行时。** 宿主直接起窗口、读本地文件、开子进程；
   不需要 Electron 那种「主进程 + 渲染进程 + 打包器」三层结构。
 - **要的只是一个窗口，不是浏览器。** 打包后是一个能双击运行的桌面程序，可以设图标、自定义窗口外观、
   放原生菜单，也可以把网页单独部署出去当说明书用（本站就是这样）。
@@ -32,7 +40,7 @@ Axon("MainView").Chart.redraw([1, 2, 3])
 
 | 包 / 仓库 | 作用 | 装不装 |
 | --- | --- | --- |
-| [`axon-gui`](https://pypi.org/project/axon-gui/)（Python + npm） | 运行时：窗口、通道、`Axon` 语法糖、事件、Store、跨窗口 | 必须 |
+| [`axon-gui`](https://pypi.org/project/axon-gui/)（Python + npm） | 运行时：通道、`Axon` 语法糖、事件、Store、跨窗口（Python 与 JS 两份包） | 必须 |
 | [`axon-shell`](https://github.com/AxonGUI/AxonShell) | 可选外观层：无边框窗口、拖拽/缩放命中、窗口控制、原生菜单 | 想要自绘标题栏时 |
 | [`templates`](https://github.com/AxonGUI/templates) | 10 套起步模板：PySide6 / pywebview / Tauri 三个宿主 × Vue 3 / React 19 / Angular 22，外加 pywebview-vanilla | `axon-gui init` 取 Python 宿主模板；Tauri 模板从仓库克隆 |
 

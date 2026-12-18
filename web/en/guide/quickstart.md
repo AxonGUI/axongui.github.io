@@ -333,7 +333,7 @@ Change the script to `import { Axon, AxonInit } from "axon-gui";` — that is wh
 
 ## Next
 
-- [Calling Python / Rust methods](/en/examples/call): arguments, keyword arguments, timeouts, exceptions
+- [Calling host methods (Python / Rust)](/en/examples/call): arguments, keyword arguments, timeouts, exceptions
 - [Reading & writing properties](/en/examples/property): how properties sync both ways
 - [Calling JS from the host](/en/examples/py-to-js): the opposite direction
 - [Events](/en/examples/event): notifications without a return value

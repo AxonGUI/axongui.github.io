@@ -2,7 +2,7 @@
 
 The site you are reading is a complete Axon project in itself: **one build output that works as a plain static website and, dropped into a window, becomes an interactive desktop app.**
 
-It is closer to a real project than any toy demo — it has a build, a document structure, two languages, and its own Python backend. That is why it opens the example-projects section: if you want to copy a structure, copy this one.
+It is closer to a real project than any toy demo — it has a build, a document structure, two languages, and its own host backend. That is why it opens the example-projects section: if you want to copy a structure, copy this one.
 
 ## Four parts
 
@@ -10,17 +10,17 @@ It is closer to a real project than any toy demo — it has a build, a document 
 | --- | --- | --- |
 | Site content | `web/` | VitePress docs, plain static output after `npm run docs:build` |
 | Site theme | `web/.vitepress/theme/` | Detects whether a backend exists, renders demo cards, shows the message flow |
-| Python side | `controller/DemoController.py` | The methods the page can call (add, async, timeout, events, store…) |
+| Host side | `controller/DemoController.py` | The methods the page can call (add, async, timeout, events, store…) |
 | Window / packaging | `scripts/main.py`, `scripts/build_client.py` | Puts the same `dist` into an `AxonGUI`, optionally into one executable |
 
-How they relate: `ensureAxon()` in the theme decides "is there a Python backend", `demos.ts` says how each demo runs, `DemoController` is the Python half, and `scripts/main.py` merely wraps the page in a window.
+How they relate: `ensureAxon()` in the theme decides "is there a host backend", `demos.ts` says how each demo runs, `DemoController` is the host half, and `scripts/main.py` merely wraps the page in a window.
 
 ## Three ways to open it
 
 | How | What you see |
 | --- | --- |
 | Visit the [GitHub Pages version](https://axongui.github.io/en/) | Pure documentation: code, prose and navigation work, with no "backend required" hints at all |
-| Download the [AxonDocs client](https://github.com/AxonGUI/axongui.github.io/releases/latest) | Every example gains a "▶ Run this example" button; clicking really calls Python and lists what crossed the bridge |
+| Download the [AxonDocs client](https://github.com/AxonGUI/axongui.github.io/releases/latest) | Every example gains a "▶ Run this example" button; clicking really calls the host and lists what crossed the bridge |
 | Run `python scripts/main.py` locally | Same as the client, just started from your machine |
 
 The first two use **the same** `dist` — there is no second codebase.
@@ -43,7 +43,7 @@ export function ensureAxon(): Promise<void> {
     connected.value = status.mode === "app";
     statusDetail.value = status.ready
       ? `channel objects: ${status.objects.join(", ")}`
-      : "docs mode: no Python backend detected";
+      : "docs mode: no host backend detected";
   })();
   return booted;
 }
@@ -73,7 +73,7 @@ When `status.ready` is false **there is nothing else to do**: UI that needs the 
 1. Create a VitePress site (or any static site) and write documentation as usual;
 2. Add `ensureAxon()`: dynamically `import("axon-gui")`, `await AxonInit()`, keep `connected` globally;
 3. For anything you want to demo, add a component that renders its button under `v-if="connected"` and calls `Axon.Xxx.yyy()` on click;
-4. Write a controller on the Python side (`@AxonController("AxonDocs")`) with the demo methods;
+4. Write a controller on the host side (`@AxonController("AxonDocs")`) with the demo methods;
 5. To make it a desktop app, run `python scripts/main.py` (or `scripts/build_client.py`) — the web page does not change.
 
 Steps 1–4 work without Axon at all; **only step 5 uses the framework**. That is why "dual mode" belongs to the example projects rather than to the framework capabilities.

@@ -95,7 +95,7 @@ view = AxonGUI("MainView", url, options={"crash_recovery": "none", "crash_reload
 
 `"none"` 时只记录状态、派发事件，不重载。
 
-## `AxonController` —— 让 JS 能调用 Python
+## `AxonController` —— 让 JS 能调用宿主
 
 ```python
 from axon import AxonController

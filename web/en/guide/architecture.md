@@ -26,13 +26,13 @@ Arguments and return values are JSON, and all three hosts expose the same messag
 
 | Channel | Direction | Used for |
 | --- | --- | --- |
-| `AxonJSCallHandler` | JS → PY | calling methods, reading/writing properties, events, Store writes |
-| `AxonPYCall` | PY → JS | calls in the other direction, Python-dispatched events, Store pushes |
+| `AxonJSCallHandler` | JS → host | calling methods, reading/writing properties, events, Store writes |
+| `AxonPYCall` | host → JS | calls in the other direction, host-dispatched events, Store pushes |
 
 Both are **request/response**: every message carries a `call_id`, and the other side replies with that
 id. That is why either side can `await`.
 
-## What happens during one JS → Python call
+## What happens during one JS → host call
 
 ```js [app.js]
 await Axon.DemoController.add(2, 3);
@@ -40,23 +40,25 @@ await Axon.DemoController.add(2, 3);
 
 1. `Axon.DemoController.add(2, 3)` creates a `call_id` and registers the callbacks under it.
 2. It sends `{call_id, web_name, controller_id: "DemoController", prop: "add", args: [2, 3]}` through `AxonJSCallHandler`.
-3. Python finds the window by `web_name`, then the controller instance by `controller_id`, then the `add` method.
+3. The host finds the window by `web_name`, then the controller instance by `controller_id`, then the `add` method.
 4. The method runs in a worker thread (`async def` goes to the event loop) and returns a value.
 5. The result travels back over `AxonPYCall`, tagged with the same `call_id`.
 6. JS looks up the callback by `call_id`, resolves the Promise — `await` yields `5`.
 
-Exceptions follow the same path: Python sends the error back, the JS Promise rejects, and `try/catch`
-receives Python's error message.
+Exceptions follow the same path: the host sends the error back, the JS Promise rejects, and `try/catch`
+receives the host's error message.
 
 ## Thread model
 
 Methods run off the UI thread, so they do not freeze the window — but be careful with shared state.
 
-| How the Python method is written | Where it runs |
+| How the host method is written (Python host) | Where it runs |
 | --- | --- |
 | `def method(self)` | worker pool (default `CPU count + 4` threads) |
 | `async def method(self)` | a dedicated asyncio event loop |
 | `fn` passed to `AxonMagicGUI.run(fn)` | the Qt main thread |
+
+On the Rust host (Tauri) each request runs on its own worker thread and does not occupy the host main thread.
 
 When you need to touch Qt widgets (dialogs, window changes, any QWidget), use `AxonMagicGUI` — see
 [Magic window](/en/examples/magicgui). `AxonMagicGUI` exists on the PySide6 host only; the pywebview /
@@ -66,13 +68,13 @@ Tauri host side has no Qt main thread to return to — see the [host capability 
 
 | Usage | Route | Has a return value |
 | --- | --- | --- |
-| `Axon.Xxx.method(...)` | JS → PY call | yes, via `await` |
-| `await Axon.Xxx.prop` | JS → PY property read | yes |
-| `Axon.Xxx.prop = v` | JS → PY property write | no reply awaited |
-| `AxonEvent.dispatch_js_event(...)` | PY → JS event | no |
-| `AxonEvent.dispatchPYEvent(...)` | JS → PY event | no |
+| `Axon.Xxx.method(...)` | JS → host call | yes, via `await` |
+| `await Axon.Xxx.prop` | JS → host property read | yes |
+| `Axon.Xxx.prop = v` | JS → host property write | no reply awaited |
+| `AxonEvent.dispatch_js_event(...)` | host → JS event | no |
+| `AxonEvent.dispatchPYEvent(...)` | JS → host event | no |
 | `store.set(...)` | both directions | no |
-| `Axon("MainView").Js.fn()` | PY → JS call | yes, `.result()` or `await` |
+| `Axon("MainView").Js.fn()` | host → JS call | yes, `.result()` or `await` |
 
 ## Startup order
 

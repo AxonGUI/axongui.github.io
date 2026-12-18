@@ -11,7 +11,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <!-- 只有真的连上 Python 后端时才出现；纯网页访问时这一条完全不存在 -->
+  <!-- 只有真的连上宿主后端时才出现；纯网页访问时这一条完全不存在 -->
   <div v-if="connected" class="axon-status is-live">
     <span class="dot" />
     <strong class="label">{{ strings.connected }}</strong>

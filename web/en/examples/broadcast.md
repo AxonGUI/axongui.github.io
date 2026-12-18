@@ -1,6 +1,6 @@
 # Broadcast: one call, every window
 
-<span class="channel-tag">PY → all windows</span>
+<span class="channel-tag">host → all windows</span>
 
 A process can open several windows. On a Python host, `Axon.broadcast` sends one call to the method of
 the same name on the object of the same name in **every window that is still alive**, returning one

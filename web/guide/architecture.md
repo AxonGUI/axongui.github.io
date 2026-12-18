@@ -26,12 +26,12 @@ PySide6 是 Qt WebEngine 的 QWebChannel，pywebview 是系统 WebView 的桥，
 
 | 通道 | 方向 | 用途 |
 | --- | --- | --- |
-| `AxonJSCallHandler` | JS → PY | 调用方法、读写属性、事件、Store 写入 |
-| `AxonPYCall` | PY → JS | 反方向调用、Python 派发事件、Store 推送 |
+| `AxonJSCallHandler` | JS → 宿主 | 调用方法、读写属性、事件、Store 写入 |
+| `AxonPYCall` | 宿主 → JS | 反方向调用、宿主派发事件、Store 推送 |
 
 两条都是**请求-响应**：每条消息带一个 `call_id`，另一端处理完按 id 回结果。所以两端都可以 `await`。
 
-## 一次 JS → Python 调用发生了什么
+## 一次 JS → 宿主调用发生了什么
 
 ```js [app.js]
 await Axon.DemoController.add(2, 3);
@@ -39,22 +39,24 @@ await Axon.DemoController.add(2, 3);
 
 1. `Axon.DemoController.add(2, 3)` 生成一个 `call_id`，把回调挂在它名下。
 2. 通过 `AxonJSCallHandler` 发出 `{call_id, web_name, controller_id: "DemoController", prop: "add", args: [2, 3]}`。
-3. Python 侧按 `web_name` 找到窗口，按 `controller_id` 找到控制器实例，取出 `add` 方法。
+3. 宿主侧按 `web_name` 找到窗口，按 `controller_id` 找到控制器实例，取出 `add` 方法。
 4. 方法在线程池里执行（`async def` 则进事件循环），得到返回值。
 5. 用同一个 `call_id` 通过 `AxonPYCall` 回传结果。
 6. JS 侧按 `call_id` 找到回调，Promise resolve —— `await` 拿到 `5`。
 
-出异常也一样：Python 把异常信息回传，JS 侧的 Promise reject，`try/catch` 接住的就是 Python 的错误消息。
+出异常也一样：宿主把异常信息回传，JS 侧的 Promise reject，`try/catch` 接住的就是宿主的错误消息。
 
 ## 线程模型
 
 方法在线程里跑，所以它不会卡住界面，但也要注意别乱用共享状态。
 
-| Python 方法的写法 | 跑在哪 |
+| 宿主方法的写法（Python 宿主） | 跑在哪 |
 | --- | --- |
 | `def method(self)` | 工作线程池（默认 `CPU 核数 + 4` 个线程） |
 | `async def method(self)` | 独立的 asyncio 事件循环 |
 | `AxonMagicGUI.run(fn)` 里的 `fn` | Qt 主线程 |
+
+Rust 宿主（Tauri）里每个请求在独立工作线程上执行，不占用宿主主线程。
 
 需要碰 Qt 控件（弹窗、改窗口、动 QWidget）时用 `AxonMagicGUI`，见[魔法窗口](/examples/magicgui)。
 `AxonMagicGUI` 只在 PySide6 宿主上有；pywebview / Tauri 宿主侧没有 Qt 主线程可回，差异见[宿主能力矩阵](/guide/hosts)。
@@ -63,13 +65,13 @@ await Axon.DemoController.add(2, 3);
 
 | 用法 | 走的路 | 有返回值吗 |
 | --- | --- | --- |
-| `Axon.Xxx.method(...)` | JS → PY 调用 | 有，`await` 取 |
-| `await Axon.Xxx.prop` | JS → PY 读属性 | 有 |
-| `Axon.Xxx.prop = v` | JS → PY 写属性 | 不等返回 |
-| `AxonEvent.dispatch_js_event(...)` | PY → JS 事件 | 没有 |
-| `AxonEvent.dispatchPYEvent(...)` | JS → PY 事件 | 没有 |
+| `Axon.Xxx.method(...)` | JS → 宿主 调用 | 有，`await` 取 |
+| `await Axon.Xxx.prop` | JS → 宿主 读属性 | 有 |
+| `Axon.Xxx.prop = v` | JS → 宿主 写属性 | 不等返回 |
+| `AxonEvent.dispatch_js_event(...)` | 宿主 → JS 事件 | 没有 |
+| `AxonEvent.dispatchPYEvent(...)` | JS → 宿主 事件 | 没有 |
 | `store.set(...)` | 双向推送 | 没有 |
-| `Axon("MainView").Js.fn()` | PY → JS 调用 | 有，`.result()` 或 `await` |
+| `Axon("MainView").Js.fn()` | 宿主 → JS 调用 | 有，`.result()` 或 `await` |
 
 ## 启动顺序
 
