@@ -10,7 +10,7 @@
     "uuid": ">=14.0.0"
   },
   "devDependencies": {
-    "@shikijs/twoslash": "^4.6.0",
+    "@shikijs/twoslash": "^4.6.1",
     "hast-util-from-html": "^2.1.0",
     "twoslash": "^0.3.9",
     "typescript": "^6.0.3",
