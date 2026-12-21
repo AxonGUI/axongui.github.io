@@ -8,6 +8,10 @@
 
 **自查**：刚开窗不等对面完成 `AxonInit()` 就 `call`，应立即得到 `AxonWindowNotReadyError`，不是等满 timeout；`broadcast` 对未就绪窗口那一项 `ok: false` 且 `error` 带 `AxonWindowNotReadyError`；`emit` 的 `count` 不含未就绪窗口；已关闭窗口报 ``web `x` not found``。
 
+## MyGo 宿主（6.0.19）
+
+`hosts/go/mygo` 是仓库内的 Go 模块，**不随 PyPI/npm 包发布**，需要 Go 1.27+（MyGo 的门槛）并从仓里 `go build ./cmd/axon-mygo`。它驱动系统 WebView（WebKitGTK / WebView2 / WKWebView），所以 `Axon.caps` 只声明 `window.control`、`asset`、`scheme.range`，有显示器时多 `window.screens`、压缩启用时多 `codec`；不声明 `window.multi`、`window.frameless`、`window.drag`、`window.menu`、`tray`、`renderCrash`。第二个窗口只能由宿主建（示例用 `AXON_MYGO_SECOND=1`），跨窗口调用仍走 `AxonCross`。验收脚本接到 `AXON_VERIFY=1` + `AXON_VERIFY_JS`，宿主调 `AxonHost.Command` 上报。
+
 ## Windows 上 Tauri 客户端自检乱七八糟（6.0.16 及以下）
 
 **症状**：Tauri 宿主 + `AXON_VERIFY=1`（`AXON_VERIFY_JS` 逐页点示例卡）在 Windows 上跑时，几张示例卡只显示一行消息（`steps` 少一条）、有的卡被跳过（disabled、entries 1）、`error` 卡的错误信息串到 `property` 卡上；`fetch(axon://…)` 的资产卡读到的 `byteLength` 是 0；Linux / macOS 同一份代码全过。

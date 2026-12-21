@@ -317,8 +317,8 @@ Rust 宿主（Tauri）的宿主侧用两个 crate：`axon-controller`（控制�
 
 ```toml [src-tauri/Cargo.toml]
 [dependencies]
-axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.18" }
-axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.18" }
+axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.19" }
+axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.19" }
 serde_json = "1"
 ```
 
