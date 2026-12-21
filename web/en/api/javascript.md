@@ -311,6 +311,14 @@ await AxonCross.emitTo("charts", "theme:changed", "dark");  // event: one window
 
 `timeout` is in milliseconds; an exception in the target window becomes a rejected Promise.
 
+A not-ready target window (listed by `windows()`, but its page has not finished `AxonInit()`):
+`call` / `web()` / `emitTo` reject immediately — on the JS side as `AxonRemoteError` whose `message`
+starts with ``AxonWindowNotReadyError: 窗口 `charts` 还没有就绪（页面还没有完成 AxonInit）`` — without waiting for
+the timeout; `broadcast` returns `{web, ok: false, error: "AxonWindowNotReadyError: …"}` for that window while
+the ready windows succeed; `emit` skips not-ready windows and `{ count }` does not include them. Calling a
+window that does not exist or has closed rejects immediately (`AxonRemoteError`, `message` starting with
+``AxonNotConnectedError: web `charts` not found``). PySide6 / pywebview / Tauri behave the same.
+
 ## Types
 
 ```ts

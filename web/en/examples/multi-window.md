@@ -307,16 +307,22 @@ await AxonCross.emit("demo:cross", "event from AxonDocs");
 `AxonCross.windows()` (same on JS and Python) returns the names of the windows that are **open right now**.
 
 A window is listed as soon as the host creates it, but that does not mean the controllers in its page
-have registered yet: calling it right after opening may miss (a Python host fails at once with
-``web `charts` 还没有 AxonPYCall 通道``, a Tauri host waits out the timeout and reports
-`cross_call_failed: Peer.ping 在 10s 内没有回包`). Wait for the other window to answer once
-(for example poll one of its methods) before calling it for real.
+have registered yet: until the page finishes `AxonInit()` and notifies the host, the window is **not ready**.
+A targeted call to a not-ready window (`AxonCross.call` / `web()` / `emitTo`, or host-side `call_js` etc.)
+**fails immediately** with the reason spelled out (``AxonWindowNotReadyError: 窗口 `charts` 还没有就绪（页面还没有完成 AxonInit）``)
+instead of waiting for the timeout; `broadcast` still reaches the ready windows and returns
+`{web: "charts", ok: false, error: "AxonWindowNotReadyError: …"}` for the not-ready one; `emit` skips
+not-ready windows and does not count them. Wait for the other window to answer once (for example poll one
+of its methods) before calling it for real.
+
+PySide6 / pywebview / Tauri share this behavior; on the JS side these host errors arrive as
+`AxonRemoteError`, whose `message` starts with `AxonWindowNotReadyError: …` or `AxonNotConnectedError: …`.
 
 A window is removed from the table when it closes; calling a window that has already closed fails
 immediately instead of hanging forever:
 
 ```
-RuntimeError: web `charts` not found
+AxonNotConnectedError: web `charts` not found
 ```
 
 To open a new window from JS, let the host do it:

@@ -160,7 +160,7 @@ class Demo:
 | `js.Ctrl.prop.get(timeout)` | 读属性 |
 | `js.Ctrl.prop = v` | 写属性 |
 
-窗口不存在时 `.result()` 抛 `RuntimeError: web 'X' not found`；JS 侧抛的错会变成 `JSRuntimeError`。
+窗口不存在（或已关闭）时 `.result()` 抛 `AxonNotConnectedError`（``web `X` not found``）；窗口还在但页面没完成 `AxonInit()` 时立即抛 `AxonWindowNotReadyError`（``窗口 `X` 还没有就绪（页面还没有完成 AxonInit）``，不等超时）；JS 侧抛的错会变成 `JSRuntimeError`。
 
 ## `AxonCall` —— 模块级函数
 
@@ -246,9 +246,10 @@ result = AxonMagicGUI.run(on_main).result(5)
 | --- | --- | --- |
 | `AxonTimeoutError` | `TIMEOUT` | 等不到 JS 回包（同时继承内置 `TimeoutError`） |
 | `AxonNotConnectedError` | `NOT_CONNECTED` | 目标窗口不存在 / 已经关掉 |
+| `AxonWindowNotReadyError` | `WINDOW_NOT_READY` | 目标窗口还在，但页面还没完成 `AxonInit()`（继承 `AxonNotConnectedError`，立即失败） |
 | `AxonChannelLostError` | `CHANNEL_LOST` | 通道中途断开（页面卸载 / 渲染进程崩溃），发出去的调用等不到回包 |
 | `JSRuntimeError` | `JS_RUNTIME` | JS 侧抛了异常，被带回来 |
-| `AxonError` | `AXON` | 上面四个的基类 |
+| `AxonError` | `AXON` | 上面五个的基类 |
 
 ```python
 from axon import Axon, AxonTimeoutError, JSRuntimeError
@@ -284,11 +285,16 @@ AxonCross.emit_to("charts", "theme:changed", "dark")  # 一个窗口
 | `emit(type, *args, exclude=())` | 事件发给所有窗口 |
 | `emit_to(web, type, *args)` | 事件发给指定窗口 |
 
+未就绪窗口（在表里，但页面还没完成 `AxonInit()`）：`call` / `emit_to` 立即失败（不等 `timeout`），
+`broadcast` 逐窗口返回 `{web, ok: False, error: "AxonWindowNotReadyError: 窗口 … 还没有就绪（页面还没有完成 AxonInit）"}`，
+`emit` 跳过它们不计数。窗口不存在或已关闭时 `call` 立即抛 `AxonNotConnectedError`（``web `X` not found``）。
+
 ## 异常
 
 | 异常 | 何时出现 |
 | --- | --- |
-| `RuntimeError: web 'X' not found` | 窗口名不存在（还没创建或已销毁） |
+| `AxonNotConnectedError`（``web `X` not found``）| 窗口名不存在（还没创建或已销毁） |
+| `AxonWindowNotReadyError`（``窗口 `X` 还没有就绪（页面还没有完成 AxonInit）``）| 窗口在表里，但页面还没完成 `AxonInit()`；立即失败，不等 timeout |
 | `JSRuntimeError` | JS 侧方法抛了错，消息里带原文 |
 | `TimeoutError`（`Future.result`） | 等结果超时 |
 
@@ -311,8 +317,8 @@ Rust 宿主（Tauri）的宿主侧用两个 crate：`axon-controller`（控制�
 
 ```toml [src-tauri/Cargo.toml]
 [dependencies]
-axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.17" }
-axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.17" }
+axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.18" }
+axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.18" }
 serde_json = "1"
 ```
 

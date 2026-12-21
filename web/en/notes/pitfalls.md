@@ -1,3 +1,13 @@
+## Cross-window calls to a not-ready window: three hosts, three failures (6.0.17 and earlier)
+
+**Symptom**: a window is already listed by `AxonCross.windows()`, but its page has not finished `AxonInit()` (freshly opened, page still loading), and a targeted call to it behaves differently per host: some wait out the timeout (`AxonTimeoutError`, or `… 在 10s 内没有回包` on the host side), some fail at once with a message unrelated to the cause (``web `charts` 还没有 AxonPYCall 通道`` and the like); calling a closed window gives ``RuntimeError: web `x` not found`` on Python and `unknown_window:x` on Tauri; pywebview's `broadcast` result key is `webName`, while the other two hosts use `web`.
+
+**Root cause**: a window enters the cross-window table as soon as it is created, but "the page finished `AxonInit()`" was not tracked as its own readiness state on any of the three hosts; each host papered over the call path with "channel missing / call timed out / method not found in the page", and the broadcast result shape was not aligned.
+
+**Fix**: upgrade to `axon-gui>=6.0.18` (npm `^2.0.18`; Rust deps `axon-tauri-host` / `axon-controller` pinned to tag `v6.0.18`). The host records readiness per window (`AxonEnv.ready` sets it; page reload / crash / close clears it); calling a not-ready window **fails immediately** with `AxonWindowNotReadyError` (`code="WINDOW_NOT_READY"`, extends `AxonNotConnectedError`, message ``窗口 `x` 还没有就绪（页面还没有完成 AxonInit）``); a missing window raises `AxonNotConnectedError` uniformly (``web `x` not found`` / host side `窗口 x 不存在`); `broadcast` reports the not-ready window as `{web, ok: false, error: "AxonWindowNotReadyError: …"}`, `emit` skips it without counting, and pywebview's broadcast key is now `web`. On the JS side the rejection is `AxonRemoteError` whose `message` starts with `AxonWindowNotReadyError: …` or `AxonNotConnectedError: …`.
+
+**Self-check**: open a window and `call` it before its page finishes `AxonInit()` — it fails with `AxonWindowNotReadyError` at once, not after the timeout; the not-ready entry in `broadcast` has `ok: false` and an `error` carrying `AxonWindowNotReadyError`; `emit`'s `count` excludes not-ready windows; a closed window reports ``web `x` not found``.
+
 ## Windows Tauri client self-check goes haywire (6.0.16 and earlier)
 
 **Symptom**: with the Tauri host and `AXON_VERIFY=1` (`AXON_VERIFY_JS` clicking each example card on every page), on Windows some example cards show only one message (`steps` missing an entry), some cards are skipped (disabled, entries 1), and the `error` card's message shows up on the `property` card; the asset card's `fetch(axon://…)` reads `byteLength` 0; the same code passes on Linux / macOS.

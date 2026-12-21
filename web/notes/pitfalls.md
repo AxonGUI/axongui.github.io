@@ -1,3 +1,13 @@
+## 跨窗口调用到未就绪窗口：三宿主三种失败（6.0.17 及以下）
+
+**症状**：`AxonCross.windows()` 里已经有某个窗口，但它页面还没完成 `AxonInit()`（例如刚开窗、页面正在加载）时，对这个窗口点名调用，三个宿主表现不一致：有的等到超时（`AxonTimeoutError`，宿主侧 `… 在 10s 内没有回包`），有的立刻报与本质无关的措辞（``web `charts` 还没有 AxonPYCall 通道`` 之类）；调用已经关闭的窗口时 Python 报 ``RuntimeError: web `x` not found``、Tauri 报 `unknown_window:x`；pywebview 的 `broadcast` 结果键是 `webName`，另外两个宿主是 `web`。
+
+**根因**：窗口一创建就登记进跨窗口表，但「页面完成 `AxonInit()`」在三宿主里都没有单独的就绪状态；各宿主在调用路径上用「通道不存在 / 调用超时 / 页面里找不到方法」各自糊过去，广播结果的结构也没有对齐。
+
+**修法**：升到 `axon-gui>=6.0.18`（npm `^2.0.18`；Rust 依赖 `axon-tauri-host` / `axon-controller` 用 tag `v6.0.18`）。宿主按窗口记录就绪状态（`AxonEnv.ready` 置位，页面重载 / 崩溃 / 关闭清零），目标未就绪时**立即失败**，抛 `AxonWindowNotReadyError`（`code="WINDOW_NOT_READY"`，继承 `AxonNotConnectedError`，文案 ``窗口 `x` 还没有就绪（页面还没有完成 AxonInit）``）；不存在的窗口统一 `AxonNotConnectedError`（``web `x` not found`` / 宿主侧 `窗口 x 不存在`）；`broadcast` 对未就绪窗口逐项 `{web, ok: false, error: "AxonWindowNotReadyError: …"}`、`emit` 跳过它们不计数；pywebview 广播结果键改为 `web`。JS 侧收到的是 `AxonRemoteError`，`message` 以 ``AxonWindowNotReadyError: …`` 或 ``AxonNotConnectedError: …`` 开头。
+
+**自查**：刚开窗不等对面完成 `AxonInit()` 就 `call`，应立即得到 `AxonWindowNotReadyError`，不是等满 timeout；`broadcast` 对未就绪窗口那一项 `ok: false` 且 `error` 带 `AxonWindowNotReadyError`；`emit` 的 `count` 不含未就绪窗口；已关闭窗口报 ``web `x` not found``。
+
 ## Windows 上 Tauri 客户端自检乱七八糟（6.0.16 及以下）
 
 **症状**：Tauri 宿主 + `AXON_VERIFY=1`（`AXON_VERIFY_JS` 逐页点示例卡）在 Windows 上跑时，几张示例卡只显示一行消息（`steps` 少一条）、有的卡被跳过（disabled、entries 1）、`error` 卡的错误信息串到 `property` 卡上；`fetch(axon://…)` 的资产卡读到的 `byteLength` 是 0；Linux / macOS 同一份代码全过。
