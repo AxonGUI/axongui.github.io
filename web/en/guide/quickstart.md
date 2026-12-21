@@ -277,8 +277,8 @@ fn main() {
 
 ```toml [Cargo.toml]
 [dependencies]
-axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.17", package = "axon-tauri-host" }
-axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.17", package = "axon-controller" }
+axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.18", package = "axon-tauri-host" }
+axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.18", package = "axon-controller" }
 ```
 
 Build the frontend, then run the Rust host (the first run downloads and compiles Tauri dependencies):

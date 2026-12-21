@@ -321,6 +321,12 @@ await AxonCross.emitTo("charts", "theme:changed", "dark");  // 事件：一个�
 
 `timeout` 单位是毫秒；目标窗口里的异常会变成 rejected Promise。
 
+目标窗口还没就绪（在 `windows()` 里，但页面还没完成 `AxonInit()`）：`call` / `web()` / `emitTo` 立即 reject，
+前端收到 `AxonRemoteError`，`message` 以 ``AxonWindowNotReadyError: 窗口 `charts` 还没有就绪（页面还没有完成 AxonInit）`` 开头，
+不等超时；`broadcast` 给未就绪窗口那一项 `{web, ok: false, error: "AxonWindowNotReadyError: …"}`，其它窗口照常；
+`emit` 跳过未就绪窗口，`{ count }` 不计它们。窗口不存在或已关闭时 `call` / `emitTo` 立即 reject
+（`AxonRemoteError`，`message` 以 ``AxonNotConnectedError: web `charts` not found`` 开头）。PySide6 / pywebview / Tauri 三个宿主一致。
+
 ## 类型
 
 ```ts

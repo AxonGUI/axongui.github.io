@@ -170,8 +170,7 @@ pairing is mandatory.
 | `js.Ctrl.prop.get(timeout)` | read a property |
 | `js.Ctrl.prop = v` | write a property |
 
-If the window does not exist, `.result()` raises `RuntimeError: web 'X' not found`; errors thrown in JS
-arrive as `JSRuntimeError`.
+If the window does not exist (or has closed), `.result()` raises `AxonNotConnectedError` (``web `X` not found``). If the window exists but its page has not finished `AxonInit()`, it fails immediately with `AxonWindowNotReadyError` (``窗口 `X` 还没有就绪（页面还没有完成 AxonInit）``) instead of waiting for the timeout. Errors thrown in JS arrive as `JSRuntimeError`.
 
 ## `AxonCall` — module-level functions
 
@@ -257,9 +256,10 @@ Calling `run()` before initialisation raises `RuntimeError: init AxonMagicGUI fi
 | --- | --- | --- |
 | `AxonTimeoutError` | `TIMEOUT` | no reply from JS (also extends the builtin `TimeoutError`) |
 | `AxonNotConnectedError` | `NOT_CONNECTED` | the target window does not exist / was closed |
+| `AxonWindowNotReadyError` | `WINDOW_NOT_READY` | the target window exists but its page has not finished `AxonInit()` (extends `AxonNotConnectedError`, fails fast) |
 | `AxonChannelLostError` | `CHANNEL_LOST` | the channel dropped mid-flight (page unloaded / renderer crashed) |
 | `JSRuntimeError` | `JS_RUNTIME` | JS raised; the message is carried over |
-| `AxonError` | `AXON` | base class of the four |
+| `AxonError` | `AXON` | base class of the five |
 
 ```python
 from axon import Axon, AxonTimeoutError, JSRuntimeError
@@ -295,11 +295,18 @@ AxonCross.emit_to("charts", "theme:changed", "dark")  # one window
 | `emit(type, *args, exclude=())` | send an event to every window |
 | `emit_to(web, type, *args)` | send an event to one window |
 
+For a not-ready window (listed, but its page has not finished `AxonInit()`): `call` / `emit_to` fail immediately
+(no waiting for `timeout`), `broadcast` returns per window
+`{web, ok: False, error: "AxonWindowNotReadyError: 窗口 … 还没有就绪（页面还没有完成 AxonInit）"}`, and `emit` skips
+them without counting. A window that does not exist or has closed raises `AxonNotConnectedError`
+(``web `X` not found``) immediately.
+
 ## Exceptions
 
 | Exception | When |
 | --- | --- |
-| `RuntimeError: web 'X' not found` | the window name does not exist (not created yet, or destroyed) |
+| `AxonNotConnectedError` (``web `X` not found``) | the window name does not exist (not created yet, or destroyed) |
+| `AxonWindowNotReadyError` (``窗口 `X` 还没有就绪（页面还没有完成 AxonInit）``) | the window is listed, but its page has not finished `AxonInit()`; fails fast without waiting for the timeout |
 | `JSRuntimeError` | a JS method threw; the message carries the original error |
 | `TimeoutError` (from `Future.result`) | waiting for the result timed out |
 
@@ -326,8 +333,8 @@ tag like the official Tauri template (the tag matches the framework version):
 
 ```toml [src-tauri/Cargo.toml]
 [dependencies]
-axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.17" }
-axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.17" }
+axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.18" }
+axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.18" }
 serde_json = "1"
 ```
 
