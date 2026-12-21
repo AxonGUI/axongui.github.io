@@ -277,8 +277,8 @@ fn main() {
 
 ```toml [Cargo.toml]
 [dependencies]
-axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.18", package = "axon-tauri-host" }
-axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.18", package = "axon-controller" }
+axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.19", package = "axon-tauri-host" }
+axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.19", package = "axon-controller" }
 ```
 
 构建前端、再跑 Rust 宿主（第一次会下载并编译 Tauri 依赖）：

@@ -8,6 +8,10 @@
 
 **Self-check**: open a window and `call` it before its page finishes `AxonInit()` — it fails with `AxonWindowNotReadyError` at once, not after the timeout; the not-ready entry in `broadcast` has `ok: false` and an `error` carrying `AxonWindowNotReadyError`; `emit`'s `count` excludes not-ready windows; a closed window reports ``web `x` not found``.
 
+## MyGo host (6.0.19)
+
+`hosts/go/mygo` is a module inside the repository; it is **not published to PyPI or npm**. It needs Go 1.27+ (a MyGo requirement) and is built from the checkout with `go build ./cmd/axon-mygo`. It drives the system WebView (WebKitGTK / WebView2 / WKWebView), so `Axon.caps` declares only `window.control`, `asset` and `scheme.range`, plus `window.screens` when displays exist and `codec` when compression is enabled; it does not declare `window.multi`, `window.frameless`, `window.drag`, `window.menu`, `tray` or `renderCrash`. A second window has to be created by the host (the demo uses `AXON_MYGO_SECOND=1`), while cross-window calls still go through `AxonCross`. Wire acceptance scripts with `AXON_VERIFY=1` + `AXON_VERIFY_JS`; the host reports through `AxonHost.Command`.
+
 ## Windows Tauri client self-check goes haywire (6.0.16 and earlier)
 
 **Symptom**: with the Tauri host and `AXON_VERIFY=1` (`AXON_VERIFY_JS` clicking each example card on every page), on Windows some example cards show only one message (`steps` missing an entry), some cards are skipped (disabled, entries 1), and the `error` card's message shows up on the `property` card; the asset card's `fetch(axon://…)` reads `byteLength` 0; the same code passes on Linux / macOS.
