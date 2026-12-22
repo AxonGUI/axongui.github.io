@@ -13,8 +13,8 @@ The optional **axon-shell** package provides exactly those three. It ships **no 
 Both packages are on PyPI:
 
 ```bash
-pip install axon-gui      # the framework
-pip install axon-shell    # optional: the chrome layer (pulls axon-gui>=6.0.12)
+pip install "axon-gui[qt]"   # the framework + Qt host
+pip install axon-shell       # optional: the chrome layer (pulls axon-gui[qt]>=6.0.20)
 ```
 
 If `python -c "import axon, axon_shell"` works, you are done.

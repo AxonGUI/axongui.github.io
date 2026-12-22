@@ -8,7 +8,7 @@
 用法::
 
     cd web && npm ci && npm run docs:build && cd ..
-    python docs/build_client.py                 # 依赖: pip install pyinstaller pyside6
+    python docs/build_client.py                 # 依赖: pip install "axon-gui[qt]" pyinstaller
 
 可选参数 ``--dist`` 指定 VitePress 构建产物目录, ``--name`` 改产物名。
 """

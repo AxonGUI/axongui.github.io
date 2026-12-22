@@ -1,3 +1,13 @@
+## 按宿主安装 extra：`pip install axon-gui` 仍会拉 Qt（6.0.19 及以下）
+
+**症状**：只想用 pywebview 宿主（不装 Qt）的工程，`pip install axon-gui` 仍会把 `PySide6` 及整个 Qt WebEngine 装进来；或者从 6.0.20 起照旧文档装包后，`from axon import AxonGUI` 报缺少 PySide6；`axon-gui init` 生成的 pywebview 工程在 `python main.py` 时 import 不到 `axon.hosts.pywebview`。
+
+**根因**：6.0.19 及以下 `axon-gui` 的 `dependencies` 写死 `PySide6`，宿主依赖没有拆成 extras；CLI 生成工程只写 `axon-gui` 且 vendor 运行时没复制仓库根的 `hosts/python`，生成的 pywebview 工程缺 `axon.hosts`。
+
+**修法**：升到 `axon-gui>=6.0.20`（npm `^2.0.20`；Rust 依赖用 tag `v6.0.20`）。基础包不再依赖任何宿主：Qt 宿主装 `pip install "axon-gui[qt]"`，pywebview 宿主装 `pip install "axon-gui[webview]"`；`axon-gui init` 生成的工程按模板写 `axon-gui[qt]` / `axon-gui[webview]`，vendor 运行时会带 `axon.hosts`。`axon-shell` 0.5.8 起依赖 `axon-gui[qt]>=6.0.20`。
+
+**自查**：`pip show axon-gui` 在未装 Qt 的环境里没有 `Requires: PySide6`；`pip install "axon-gui[webview]"` 后 `python -c "import axon.hosts.pywebview, sys; assert 'PySide6' not in sys.modules"` 通过；`pip install "axon-gui[qt]"` 后 `python -c "import axon; print(axon.__version__)"` 可导入 `AxonGUI`。
+
 ## 跨窗口调用到未就绪窗口：三宿主三种失败（6.0.17 及以下）
 
 **症状**：`AxonCross.windows()` 里已经有某个窗口，但它页面还没完成 `AxonInit()`（例如刚开窗、页面正在加载）时，对这个窗口点名调用，三个宿主表现不一致：有的等到超时（`AxonTimeoutError`，宿主侧 `… 在 10s 内没有回包`），有的立刻报与本质无关的措辞（``web `charts` 还没有 AxonPYCall 通道`` 之类）；调用已经关闭的窗口时 Python 报 ``RuntimeError: web `x` not found``、Tauri 报 `unknown_window:x`；pywebview 的 `broadcast` 结果键是 `webName`，另外两个宿主是 `web`。

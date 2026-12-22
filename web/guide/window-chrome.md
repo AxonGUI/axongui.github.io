@@ -13,8 +13,8 @@ Axon 默认用系统原生窗口：标题栏、最小化/最大化/关闭都是�
 两个包都在 PyPI 上，各一条：
 
 ```bash
-pip install axon-gui      # 框架本体
-pip install axon-shell    # 可选：外观层（会自动带上 axon-gui>=6.0.12）
+pip install "axon-gui[qt]"   # 框架本体 + Qt 宿主
+pip install axon-shell       # 可选：外观层（会自动带上 axon-gui[qt]>=6.0.20）
 ```
 
 装完 `python -c "import axon, axon_shell"` 不报错就对了。

@@ -9,10 +9,12 @@ Axon has two layers:
 
 | Host | Install | Notes |
 | --- | --- | --- |
-| Qt (default) | `pip install axon-gui` | PySide6 + QWebEngine; `axon://` resources, crash diagnostics |
-| pywebview | `pip install axon-gui pywebview` | System WebView (WebKitGTK / WebView2 / WKWebView); small, fast to start, frameless |
+| Qt (default) | `pip install "axon-gui[qt]"` | PySide6 + QWebEngine; `axon://` resources, crash diagnostics |
+| pywebview | `pip install "axon-gui[webview]"` | System WebView (WebKitGTK / WebView2 / WKWebView); small, fast to start, frameless |
 | Tauri 2 (experimental) | ships in the repo at `hosts/rust/tauri`; `cargo build --release` | Rust host; three-platform WebView; `.deb` bundling |
 | MyGo (Go, experimental) | ships in the repo at `hosts/go/mygo`; `go build ./cmd/axon-mygo` (Go 1.27+) | Go host; MyGo drives the system WebView (WebKitGTK / WebView2 / WKWebView) |
+
+`pip install axon-gui` installs only the Python SDK and kernel — no host dependency; install the matching extra from the table above (`[qt]` / `[webview]`).
 
 ```python
 from axon.hosts.pywebview import PyWebviewHost
