@@ -14,7 +14,7 @@ Both packages are on PyPI:
 
 ```bash
 pip install "axon-gui[qt]"   # the framework + Qt host
-pip install axon-shell       # optional: the chrome layer (pulls axon-gui[qt]>=6.0.20)
+pip install axon-shell       # optional: the chrome layer (pulls axon-gui[qt]>=7.0.0)
 ```
 
 If `python -c "import axon, axon_shell"` works, you are done.
@@ -26,7 +26,8 @@ import sys
 
 from PySide6.QtWidgets import QApplication
 
-from axon import AxonController, AxonMagicGUI
+from axon import AxonController
+from axon.hosts.pyside6 import AxonMagicGUI
 from axon_shell import AxonShellWindow
 
 WEB = "MainView"

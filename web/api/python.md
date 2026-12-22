@@ -10,16 +10,16 @@ Tauri 宿主是 Rust（`axon-controller` + `axon-tauri-host`）。
 
 ```python
 from axon import (
-    AxonGUI, AxonController, Axon, AxonCall,
-    AxonEvent, AxonStore, AxonMagicGUI,
+    AxonController, Axon, AxonCall, AxonEvent, AxonStore,
 )
+from axon.hosts.pyside6 import AxonGUI, AxonMagicGUI
 ```
 
 分发包名是 `axon-gui`，模块名是 `axon`。这里讲 Python 宿主：PySide6 与 pywebview 共用这套 `axon` 模块，控制器、事件、Store 与 `Axon(...)` 调前端在两个宿主上一致；`AxonGUI`、`AxonMagicGUI` 与崩溃恢复是 PySide6（Qt）专属，pywebview 宿主用 `PyWebviewHost` 开窗，见[宿主能力矩阵](/guide/hosts)。
 
 ## 类型
 
-包内带 `py.typed`（PEP 561），所以在你的项目里 `from axon import AxonGUI` 是有类型的，
+包内带 `py.typed`（PEP 561），所以在你的项目里 `from axon.hosts.pyside6 import AxonGUI` 是有类型的，
 mypy / pyright 会真的检查我们这边的注解。框架自身按 `mypy --strict` 维护，CI 会挡回归。
 
 动态部分（`Axon("web").任何控制器`）在 Python 侧是 `Any` —— 控制器名只有运行时知道：
@@ -44,7 +44,7 @@ calc = cast(CalcApi, Axon("MainView").Calc)
 
 ```python
 from PySide6.QtWidgets import QApplication
-from axon import AxonGUI
+from axon.hosts.pyside6 import AxonGUI
 
 app = QApplication(sys.argv)
 view = AxonGUI("MainView", "http://127.0.0.1:8000/")   # 窗口名 + 页面地址
@@ -227,7 +227,7 @@ store.release()
 
 ```python
 from PySide6.QtWidgets import QApplication
-from axon import AxonMagicGUI
+from axon.hosts.pyside6 import AxonMagicGUI
 
 app = QApplication(sys.argv)
 AxonMagicGUI()                        # 创建一次
@@ -303,8 +303,8 @@ AxonCross.emit_to("charts", "theme:changed", "dark")  # 一个窗口
 仓库自带一套真 WebEngine 的断言（PySide6 验证台 76 条，覆盖两条通道、store、事件、语法糖；pywebview 验证台 74 条，两条 Qt 专属的 `py/magic_gui*` 不适用）：
 
 ```bash
-core-py/.venv/bin/python core-py/tests/run_web_tests.py                 # PySide6
-core-py/.venv/bin/python core-py/tests/run_web_tests.py --host pywebview  # pywebview
+hosts/python/.venv/bin/python hosts/python/tests/run_web_tests.py                 # PySide6
+hosts/python/.venv/bin/python hosts/python/tests/run_web_tests.py --host pywebview  # pywebview
 ```
 
 其它批次：多窗口 37 条、崩溃与断线 20 条、`axon://` 媒体 11 条、宿主能力契约 4 条、pywebview 宿主 18 条；全部读数见[验证台读数](/notes/verified)。
@@ -317,8 +317,8 @@ Rust 宿主（Tauri）的宿主侧用两个 crate：`axon-controller`（控制�
 
 ```toml [src-tauri/Cargo.toml]
 [dependencies]
-axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.20" }
-axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.20" }
+axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v7.0.0" }
+axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v7.0.0" }
 serde_json = "1"
 ```
 

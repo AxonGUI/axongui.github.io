@@ -10,7 +10,8 @@ from typing import Any
 from PySide6.QtCore import QThread
 from PySide6.QtWidgets import QApplication
 
-from axon import Axon, AxonAsset, AxonController, AxonCross, AxonEvent, AxonGUI, AxonMagicGUI, AxonStore
+from axon import Axon, AxonAsset, AxonController, AxonCross, AxonEvent, AxonStore
+from axon.hosts.pyside6 import AxonGUI, AxonMagicGUI
 
 WEB = "AxonDocs"
 

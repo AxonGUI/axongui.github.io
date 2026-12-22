@@ -107,7 +107,8 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
 
-from axon import AxonController, AxonGUI
+from axon import AxonController
+from axon.hosts.pyside6 import AxonGUI
 
 HERE = Path(__file__).resolve().parent
 
@@ -277,8 +278,8 @@ fn main() {
 
 ```toml [Cargo.toml]
 [dependencies]
-axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.20", package = "axon-tauri-host" }
-axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.20", package = "axon-controller" }
+axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v7.0.0", package = "axon-tauri-host" }
+axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v7.0.0", package = "axon-controller" }
 ```
 
 构建前端、再跑 Rust 宿主（第一次会下载并编译 Tauri 依赖）：

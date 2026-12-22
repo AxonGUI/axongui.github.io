@@ -20,7 +20,8 @@ Tauri 宿主的宿主侧是 Rust、也没有 Qt 主线程。两个宿主的说�
 from PySide6.QtCore import QThread
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from axon import AxonController, AxonMagicGUI
+from axon import AxonController
+from axon.hosts.pyside6 import AxonMagicGUI
 
 @AxonController("MainView")
 class DemoController:

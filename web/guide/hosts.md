@@ -16,6 +16,9 @@ Axon 分两层：
 
 `pip install axon-gui` 只装 Python SDK 与内核，不再带任何宿主依赖；按上表装对应 extra（`[qt]` / `[webview]`）。
 
+
+> 7.0.0 起 Python 运行时分发根在 `hosts/python/`；Qt 宿主入口 `AxonGUI` / `AxonGUIOptions` / `AxonMagicGUI` 从 `axon.hosts.pyside6` 导入（顶层 `axon` 不再导出）。
+
 ```python
 from axon.hosts.pywebview import PyWebviewHost
 
@@ -195,7 +198,7 @@ Python 适配在 `hosts/python/<框架>/`，前端传输在 `core-js/lib/hosts/<
 能力表写在本页和宿主的 caps 常量里（`PYSIDE6_CAPS` / `_PYWEBVIEW_CAPS`；Tauri 的 caps 在 `hosts/rust/tauri/src/lib.rs` 与验证台 `index_tauri.html` 的期望集；MyGo 的 caps 在 `hosts/go/mygo/host.go` 与验证台 `index_mygo.html` 的期望集）。框架仓库里有一条契约测试把 Python 宿主和固定词表钉在一起：
 
 ```bash
-cd core-py && uv run python tests/run_host_caps_tests.py
+cd hosts/python && uv run python tests/run_host_caps_tests.py
 ```
 
 它断言三件事：caps 只能出现在固定词表（11 个）里；两个 Python 宿主的集合与测试里的期望集**精确相等**（与本页矩阵对应）；声明为不支持的操作必须抛 `AxonCapabilityError`（不能静默 no-op）。CI 每次跑。Tauri 与 MyGo 宿主由各自的验证台断言（`__axonExpectedCaps` 的 `need` / `forbid`）与三平台冒烟兜底。

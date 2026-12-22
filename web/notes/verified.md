@@ -1,18 +1,18 @@
 # 接口验证记录
 
-这份记录来自仓库内的自动化验证台 `core-py/tests/`，不是手写清单：脚本会用真实的
+这份记录来自仓库内的自动化验证台 `hosts/python/tests/`，不是手写清单：脚本会用真实的
 `QWebEngineView` + 真实的 `QWebChannel` 加载页面，把两条通道、属性、事件、Store、主线程任务
-逐条跑一遍，结果写进 `core-py/tests/last_report.json`。
+逐条跑一遍，结果写进 `hosts/python/tests/last_report.json`。
 
 复现命令：
 
 ```bash
-cd core-py && uv sync --extra qt --extra dev   # 首次: 装 Python 3.12 + PySide6 + dev
+cd hosts/python && uv sync --extra qt --extra dev   # 首次: 装 Python 3.12 + PySide6 + dev
 sudo apt-get install -y libxkbfile1        # QtWebEngine 运行时依赖
-core-py/.venv/bin/python core-py/tests/run_web_tests.py
+hosts/python/.venv/bin/python hosts/python/tests/run_web_tests.py
 ```
 
-当前结果：**76 / 76 通过，失败 0**（本机 Linux、`axon-gui` 6.0.20，`2026-12-22`；同一批次多窗口 **42 / 42**、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11、caps 契约 4 / 4、pywebview 宿主 18 / 18 与 pywebview 验证台 74 / 74（2 条 Qt 专属的 `py/magic_gui*` 不适用）、pywebview 冒烟 15 / 15、Tauri 宿主验证台 **53 / 53 零跳过**、Rust 宿主单测 **8 / 8**（`assets` / `cross` / `events` / `store` / `runtime`）、MyGo 验证台 **53 / 53 零跳过**、Go 内核单测 **3 / 3**、MyGo 宿主单测 **2 / 2**；`axon-shell` 壳自检 Qt 24 条（1 条平台 SKIP）、pywebview 29 / 29）。6.0.20 这一档不新增前端断言：`axon-gui` 基础包不再依赖 PySide6（`[qt]` / `[webview]` extras），`axon-gui init` 生成的工程请求对应 extra 并带 `axon.hosts`；无 Qt wheel 导入检查通过，`unittest` 增至 16 条（新增 `test_cli_packaging` 2 条）。6.0.19 这一档新增 MyGo（Go）宿主（`hosts/go/mygo`，Go 1.27+）与 Go 内核（`sdk/go` 的 `Host`）：Linux xvfb 真窗口冒烟 `SMOKE PASS`，MyGo 验证台与 Tauri 共用同一份 53 条断言（`window/screens`、`window/state_geometry`、`load/last_load`、`load/last_load_failed` 等）零跳过；Windows WebView2 与 macOS WKWebView 由 CI 的 `go-host-windows` / `go-host-macos` 作业跑冒烟，`AXON_VERIFY_JS` 用 `verify_once.js` 回归同一文档只跑一次。6.0.16 这一档断言计数不变，Rust 宿主新增服务 API `axon_tauri_host::{runtime, store, events, assets}`（开/关窗口、跨窗口调用与广播、事件、Store、资产）与 2 条单测。6.0.17 这一档断言计数不变，修 Windows 上 Tauri 客户端验收脚本同一文档只启动一个循环（`window.__AXON_VERIFY_STARTED` 守卫 + `setup` 不再对已在目标地址的窗口 `navigate`），`assets::token_from_url` 认 wry 还原后的 `axon://localhost/asset/…`，Rust 宿主单测从 2 条增到 4 条（`assets`）。6.0.18 这一档把未就绪窗口的跨窗口行为在三宿主上统一为立即失败（`AxonWindowNotReadyError`，`WINDOW_NOT_READY`）：多窗口套件加 5 条（`not-ready/py-call`、`not-ready/py-emit-to`、`not-ready/js-call`、`not-ready/js-broadcast`、`not-ready/js-emit-skip`，37→42），Rust 宿主单测从 4 条增到 8 条（`cross` 3 条、`runtime` 1 条），`unittest` 14 条（含 `test_window_not_ready.py` 4 条）通过；pywebview 宿主分派 18 条不变（同一个 `cross_window_call_and_broadcast` 里补未就绪断言，并把广播结果键从 `webName` 改为 `web`）。6.0.15 这一档前端断言计数不变，pywebview 宿主分派从 15 条增到 18 条、新增 `AxonShell/tests/verify_pywebview.py` 29 条（pywebview 宿主 `window_control` 24 种操作、`window_state` 11 字段同形、`windowState` / `windowCloseRequested` 事件，没实现的 `window.drag` / `window.menu` / `tray` 仍不声明）。6.0.14 这一档断言计数不变（`window/state_geometry` 改断言 `alwaysOnTop` / `resizable` 等 11 个字段、Tauri 期望集去掉 `window.state`；caps 契约与宿主冒烟加断言 `tray` 不在 Python 宿主 caps 里；`window_state` 三宿主同形）。6.0.13 这一档 Tauri 宿主验证台加 4 条（`window/screens`、`window/state_geometry`、`load/last_load`、`load/last_load_failed`），Python 宿主与前端断言计数不变。6.0.12 这一档在多窗口套件加 5 条（Qt 壳原语：无边框窗口、拖动区、原生菜单事件、关闭守卫与放行）并给宿主冒烟加 2 条，其余计数不变。6.0.7 这一档没有改断言（只改了宿主适配的目录），少掉的两条多窗口断言是被裁剪的 `set_drag_regions`（5.8.17 起不再声明）。5.8.8 新增的 7 条是进程外控制器（`remote/*`）；比 49 条那档多的 14 条是编解码对齐、它补的两个真 bug、两把防漂的锁、一条盯协议形状的矩阵，以及 5.8.7 新增的两条协议版本断言（见下面「编解码对齐与协议形状」一节）；5.8.6 这一批多出 2 条（未知方法/未知属性，盯 reject 文案）与多窗口的 3 条（盯「加载失败要看得见」）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
+当前结果：**76 / 76 通过，失败 0**（本机 Linux、`axon-gui` 7.0.0，`2026-12-22`；同一批次多窗口 **42 / 42**、崩溃与断线 20 / 20、`axon://` 媒体 11 / 11、caps 契约 4 / 4、pywebview 宿主 18 / 18 与 pywebview 验证台 74 / 74（2 条 Qt 专属的 `py/magic_gui*` 不适用）、pywebview 冒烟 15 / 15、Tauri 宿主验证台 **53 / 53 零跳过**、Rust 宿主单测 **8 / 8**（`assets` / `cross` / `events` / `store` / `runtime`）、MyGo 验证台 **53 / 53 零跳过**、Go 内核单测 **3 / 3**、MyGo 宿主单测 **2 / 2**；`axon-shell` 壳自检 Qt 24 条（1 条平台 SKIP）、pywebview 29 / 29）。7.0.0 这一档把 Python 分发根从 `core-py` 迁到 `hosts/python`，Qt 入口 `AxonGUI` / `AxonGUIOptions` / `AxonMagicGUI` 改从 `axon.hosts.pyside6` 导入、顶层 `axon` 不再导出（破坏性变更，见 pitfalls）；文档站 `scripts/verify_docs.py` 在 7.0.0 + 新布局下 **13 页 / 36 个示例全部通过**（`verify_report.json` failures=0），`scripts/verify_offline.py` 全部通过。6.0.20 这一档不新增前端断言：`axon-gui` 基础包不再依赖 PySide6（`[qt]` / `[webview]` extras），`axon-gui init` 生成的工程请求对应 extra 并带 `axon.hosts`；无 Qt wheel 导入检查通过，`unittest` 增至 16 条（新增 `test_cli_packaging` 2 条）。6.0.19 这一档新增 MyGo（Go）宿主（`hosts/go/mygo`，Go 1.27+）与 Go 内核（`sdk/go` 的 `Host`）：Linux xvfb 真窗口冒烟 `SMOKE PASS`，MyGo 验证台与 Tauri 共用同一份 53 条断言（`window/screens`、`window/state_geometry`、`load/last_load`、`load/last_load_failed` 等）零跳过；Windows WebView2 与 macOS WKWebView 由 CI 的 `go-host-windows` / `go-host-macos` 作业跑冒烟，`AXON_VERIFY_JS` 用 `verify_once.js` 回归同一文档只跑一次。6.0.16 这一档断言计数不变，Rust 宿主新增服务 API `axon_tauri_host::{runtime, store, events, assets}`（开/关窗口、跨窗口调用与广播、事件、Store、资产）与 2 条单测。6.0.17 这一档断言计数不变，修 Windows 上 Tauri 客户端验收脚本同一文档只启动一个循环（`window.__AXON_VERIFY_STARTED` 守卫 + `setup` 不再对已在目标地址的窗口 `navigate`），`assets::token_from_url` 认 wry 还原后的 `axon://localhost/asset/…`，Rust 宿主单测从 2 条增到 4 条（`assets`）。6.0.18 这一档把未就绪窗口的跨窗口行为在三宿主上统一为立即失败（`AxonWindowNotReadyError`，`WINDOW_NOT_READY`）：多窗口套件加 5 条（`not-ready/py-call`、`not-ready/py-emit-to`、`not-ready/js-call`、`not-ready/js-broadcast`、`not-ready/js-emit-skip`，37→42），Rust 宿主单测从 4 条增到 8 条（`cross` 3 条、`runtime` 1 条），`unittest` 14 条（含 `test_window_not_ready.py` 4 条）通过；pywebview 宿主分派 18 条不变（同一个 `cross_window_call_and_broadcast` 里补未就绪断言，并把广播结果键从 `webName` 改为 `web`）。6.0.15 这一档前端断言计数不变，pywebview 宿主分派从 15 条增到 18 条、新增 `AxonShell/tests/verify_pywebview.py` 29 条（pywebview 宿主 `window_control` 24 种操作、`window_state` 11 字段同形、`windowState` / `windowCloseRequested` 事件，没实现的 `window.drag` / `window.menu` / `tray` 仍不声明）。6.0.14 这一档断言计数不变（`window/state_geometry` 改断言 `alwaysOnTop` / `resizable` 等 11 个字段、Tauri 期望集去掉 `window.state`；caps 契约与宿主冒烟加断言 `tray` 不在 Python 宿主 caps 里；`window_state` 三宿主同形）。6.0.13 这一档 Tauri 宿主验证台加 4 条（`window/screens`、`window/state_geometry`、`load/last_load`、`load/last_load_failed`），Python 宿主与前端断言计数不变。6.0.12 这一档在多窗口套件加 5 条（Qt 壳原语：无边框窗口、拖动区、原生菜单事件、关闭守卫与放行）并给宿主冒烟加 2 条，其余计数不变。6.0.7 这一档没有改断言（只改了宿主适配的目录），少掉的两条多窗口断言是被裁剪的 `set_drag_regions`（5.8.17 起不再声明）。5.8.8 新增的 7 条是进程外控制器（`remote/*`）；比 49 条那档多的 14 条是编解码对齐、它补的两个真 bug、两把防漂的锁、一条盯协议形状的矩阵，以及 5.8.7 新增的两条协议版本断言（见下面「编解码对齐与协议形状」一节）；5.8.6 这一批多出 2 条（未知方法/未知属性，盯 reject 文案）与多窗口的 3 条（盯「加载失败要看得见」）。下面第一张表是 37 条时的历史快照，Windows 真机读数也停在那一档（见下节）。
 
 ## JavaScript → Python
 
@@ -52,7 +52,7 @@ core-py/.venv/bin/python core-py/tests/run_web_tests.py
 | `remote/error` | ✅ | 远端异常 → `AxonRemoteError`/`REMOTE`，`message` 含 `remote-boom` |
 
 同一组断言把控制器换成 Node 或 Go 进程各跑一遍：`AXON_REMOTE_ECHO=node` /
-`AXON_REMOTE_ECHO=go python core-py/tests/run_web_tests.py`（两次都是 72 / 72，证明前端代码零改动）。
+`AXON_REMOTE_ECHO=go python hosts/python/tests/run_web_tests.py`（两次都是 72 / 72，证明前端代码零改动）。
 一个进程可以挂多个控制器：`AXON_REMOTE_MULTI=node`（或 `go`）时验证台 74 / 74，多出
 `remote/multi_call`、`remote/multi_sibling` 两条。
 Node、Go、C#、Rust 四个 SDK 共用不依赖 Qt 的一致性套件 `sdk/node/conformance.mjs`：单控制器各 22 / 22、
@@ -100,7 +100,7 @@ Node、Go、C#、Rust 四个 SDK 共用不依赖 Qt 的一致性套件 `sdk/node
 | `codec/threshold_and_ratio` | ✅ | 阈值以下不压；压不动时原样 |
 | `codec/py2js_large_arg` | ✅ | Python 传 2MB 参数，JS 侧收到的是字符串（5.8.4 修；此前会收到压缩块） |
 | `codec/const_parity` | ✅ | `AxonCodec.ts` 与 `AxonCodec.py` 的阈值 / 压缩比 / 两个标记键逐条相同（读源码比） |
-| `env/installed_matches_source` | ✅ | 跑断言的 `axon-gui` 版本 = `core-py/pyproject.toml` 的版本 |
+| `env/installed_matches_source` | ✅ | 跑断言的 `axon-gui` 版本 = `hosts/python/pyproject.toml` 的版本 |
 | `codec/getvar_big_prop` | ✅ | 读属性（`type=get`）的 300KB 大值必须完整到达 JS |
 | `codec/getvar_escaped_prop` | ✅ | 读属性返回撞名桶时，JS 侧必须仍是对象（不能被真 gunzip 成字符串） |
 | `protocol/type_matrix` | ✅ | `JSCallType` 的每个成员都必须声明「是否产出返回值 + 由哪条断言覆盖往返」；源码多一个 type 就红 |
@@ -130,11 +130,11 @@ Node、Go、C#、Rust 四个 SDK 共用不依赖 Qt 的一致性套件 `sdk/node
 手册里每个「运行示例」按钮都由脚本真点过一遍，而不是靠人工看截图：
 
 ```bash
-core-py/.venv/bin/python docs/verify_docs.py       # 真实 AxonGUI 窗口, 逐个点按钮
-core-py/.venv/bin/python docs/verify_offline.py    # 不挂通道的 QWebEngineView, 验证纯说明书形态
+hosts/python/.venv/bin/python scripts/verify_docs.py       # 真实 AxonGUI 窗口, 逐个点按钮
+hosts/python/.venv/bin/python scripts/verify_offline.py    # 不挂通道的 QWebEngineView, 验证纯说明书形态
 ```
 
-`docs/verify_docs.py` 会加载构建产物、等前端握手成功、依次点击示例页上的全部卡片，
+`scripts/verify_docs.py` 会加载构建产物、等前端握手成功、依次点击示例页上的全部卡片，
 再把页面上渲染出来的消息流（JS → PY / PY → JS / 事件）读回来判定。
 覆盖 7 个中文示例页 + 2 个英文示例页（`/en/examples/call`、`/en/examples/event`，同一批示例 id
 在英文站上也要能跑）。最近一次结果：
@@ -175,8 +175,8 @@ core-py/.venv/bin/python docs/verify_offline.py    # 不挂通道的 QWebEngineV
 
 ## 跨窗口交互验证（18 条）
 
-`core-py/tests/run_multi_window_tests.py` 开两个真窗口（`web_name` = `A`、`B`，同一页 `web/multi.html`），
-用真 Qt WebEngine 跑完下列断言，结果写 `core-py/tests/last_multi_window_report.json`：
+`hosts/python/tests/run_multi_window_tests.py` 开两个真窗口（`web_name` = `A`、`B`，同一页 `web/multi.html`），
+用真 Qt WebEngine 跑完下列断言，结果写 `hosts/python/tests/last_multi_window_report.json`：
 
 | 断言 | 验的是什么 |
 | --- | --- |
@@ -197,7 +197,7 @@ core-py/.venv/bin/python docs/verify_offline.py    # 不挂通道的 QWebEngineV
 
 ## 语法糖简化后的追加验证（5 条）
 
-`core-py/tests/run_web_tests.py` 从 32 条扩到 **37 条**，新增的 5 条专测这一轮简化：
+`hosts/python/tests/run_web_tests.py` 从 32 条扩到 **37 条**，新增的 5 条专测这一轮简化：
 
 | 断言 | 内容 | 结果 |
 | --- | --- | --- |
@@ -255,7 +255,7 @@ cd ../.. && python main.py
 | 原始日志 | `verify/windows/axon-win-log.txt` |
 
 Windows 上没有 esbuild，所以用 `python run_web_tests.py --no-build` 复用已构建好的
-`core-py/tests/web/axon.bundle.js`；除此之外与本机跑法完全一致。
+`hosts/python/tests/web/axon.bundle.js`；除此之外与本机跑法完全一致。
 
 ## 文档站改版后的复查（2026-11-23）
 
@@ -263,9 +263,9 @@ Windows 上没有 esbuild，所以用 `python run_web_tests.py --no-build` 复�
 
 ```bash
 cd web && npm run docs:build                    # build complete in ~2.2s
-cd ../.. && docs/.venv/bin/python docs/verify_docs.py     # 22 个可点示例（含 2 个英文页）
-docs/.venv/bin/python docs/verify_offline.py              # 纯网页形态 6 项
-docs/.venv/bin/python scripts/main.py --smoke                # 客户端自检
+cd ../.. && hosts/python/.venv/bin/python scripts/verify_docs.py     # 22 个可点示例（含 2 个英文页）
+hosts/python/.venv/bin/python scripts/verify_offline.py              # 纯网页形态 6 项
+hosts/python/.venv/bin/python scripts/main.py --smoke                # 客户端自检
 ```
 
 | 检查 | 结果 |
@@ -370,7 +370,7 @@ cd ../.. && python main.py                             # offscreen 真窗口点�
 | `release()` 后再取 | `count` 3→2，HTTP 404 |
 | 文档站示例页（`examples/assets`） | 2.0 MB，83 ms（客户端形态） |
 
-跑法：`core-py/tests/run_web_tests.py`（46 条，含 4 条 asset 断言）、`docs/scripts/verify_docs.py`。
+跑法：`hosts/python/tests/run_web_tests.py`（46 条，含 4 条 asset 断言）、`docs/scripts/verify_docs.py`。
 
 ## 客户端下载引导（只在网页形态出现）
 
@@ -512,8 +512,8 @@ PySide6 6.12 发的是 `cp310-abi3` 轮子、元数据 `>=3.10,<3.16`，所以 3
 
 ```bash
 uv venv /tmp/py313 --python 3.13
-uv pip install --python /tmp/py313/bin/python -e core-py
-QT_QPA_PLATFORM=offscreen /tmp/py313/bin/python core-py/tests/run_web_tests.py
+uv pip install --python /tmp/py313/bin/python -e hosts/python
+QT_QPA_PLATFORM=offscreen /tmp/py313/bin/python hosts/python/tests/run_web_tests.py
 ```
 
 3.15 上另外跑了崩溃恢复 20/20 与 media/Range 11/11（同 5.8.0 / 5.8.1 的那两套）。
@@ -553,7 +553,7 @@ Python GC；回收如果落在工作线程（控制器线程池、asyncio 线程
 共 20 条断言，两版本都是 20 / 20；既有 49 / 49 与 18 / 18 不回归。
 
 ```bash
-QT_QPA_PLATFORM=offscreen core-py/.venv/bin/python core-py/tests/run_resilience_tests.py
+QT_QPA_PLATFORM=offscreen hosts/python/.venv/bin/python hosts/python/tests/run_resilience_tests.py
 ```
 
 CI 的 `interface` 任务已经加上这一步，3.12 / 3.13 / 3.14 矩阵都跑。
@@ -604,8 +604,8 @@ macOS 之前是零读数。现在 `macos.yml` 在 GitHub 的两台原生 runner 
 
 ## `axon://` 的分段响应 / 视频拖动进度条（5.8.1）
 
-验证台：`core-py/tests/run_media_tests.py`（11 条）。它加载一个真的 `<video>`，`src` 是
-`axon://asset/…/sample.webm`（4 秒、160×120、31 KB，放在 `core-py/tests/web/media/`），
+验证台：`hosts/python/tests/run_media_tests.py`（11 条）。它加载一个真的 `<video>`，`src` 是
+`axon://asset/…/sample.webm`（4 秒、160×120、31 KB，放在 `hosts/python/tests/web/media/`），
 然后既看媒体行为、也看协议字节。
 
 | 检查 | 结果 | 说明 |

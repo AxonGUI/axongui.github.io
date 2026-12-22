@@ -19,7 +19,8 @@ Find out **which step** failed before digging in. Axon records three separate th
 ## Three-step triage
 
 ```python
-from axon import AxonEvent, AxonGUI
+from axon import AxonEvent
+from axon.hosts.pyside6 import AxonGUI
 
 win = AxonGUI("main", "http://127.0.0.1:5173/")
 

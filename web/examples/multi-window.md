@@ -105,7 +105,7 @@ await AxonCross.emit("demo:cross", "事件：来自 AxonDocs");
 <template #python>
 
 ```python [main.py]
-from axon import AxonGUI, AxonMagicGUI
+from axon.hosts.pyside6 import AxonGUI, AxonMagicGUI
 
 app = QApplication([])
 AxonMagicGUI()
@@ -326,7 +326,8 @@ AxonNotConnectedError: web `charts` not found
 @AxonController("main")
 class Shell:
     def open_window(self, web_name: str, url: str) -> bool:
-        from axon import AxonCross, AxonGUI
+        from axon import AxonCross
+from axon.hosts.pyside6 import AxonGUI
 
         if AxonCross.has(web_name):
             return False

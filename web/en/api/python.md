@@ -10,9 +10,9 @@ Tauri host uses Rust (`axon-controller` + `axon-tauri-host`).
 
 ```python
 from axon import (
-    AxonGUI, AxonController, Axon, AxonCall,
-    AxonEvent, AxonStore, AxonMagicGUI,
+    AxonController, Axon, AxonCall, AxonEvent, AxonStore,
 )
+from axon.hosts.pyside6 import AxonGUI, AxonMagicGUI
 ```
 
 The distribution name is `axon-gui`; the import name is `axon`. This tab covers the Python hosts:
@@ -22,7 +22,7 @@ the pywebview host opens windows with `PyWebviewHost` — see the [host capabili
 
 ## Types
 
-The package ships `py.typed` (PEP 561), so `from axon import AxonGUI` is typed in your project and
+The package ships `py.typed` (PEP 561), so `from axon.hosts.pyside6 import AxonGUI` is typed in your project and
 mypy / pyright really check our annotations. The framework itself is maintained under `mypy --strict`
 and CI guards against regressions.
 
@@ -49,7 +49,7 @@ calc = cast(CalcApi, Axon("MainView").Calc)
 
 ```python
 from PySide6.QtWidgets import QApplication
-from axon import AxonGUI
+from axon.hosts.pyside6 import AxonGUI
 
 app = QApplication(sys.argv)
 view = AxonGUI("MainView", "http://127.0.0.1:8000/")   # window name + page URL
@@ -237,7 +237,7 @@ store.release()
 
 ```python
 from PySide6.QtWidgets import QApplication
-from axon import AxonMagicGUI
+from axon.hosts.pyside6 import AxonMagicGUI
 
 app = QApplication(sys.argv)
 AxonMagicGUI()                        # create it once
@@ -317,8 +317,8 @@ channels, the store, events and the call sugar; 74 on the pywebview verifier —
 `py/magic_gui*` cases do not apply):
 
 ```bash
-core-py/.venv/bin/python core-py/tests/run_web_tests.py                 # PySide6
-core-py/.venv/bin/python core-py/tests/run_web_tests.py --host pywebview  # pywebview
+hosts/python/.venv/bin/python hosts/python/tests/run_web_tests.py                 # PySide6
+hosts/python/.venv/bin/python hosts/python/tests/run_web_tests.py --host pywebview  # pywebview
 ```
 
 Other batches: multi-window 37, crash and lost-channel 20, `axon://` media 11, host-capability contract 4,
@@ -333,8 +333,8 @@ tag like the official Tauri template (the tag matches the framework version):
 
 ```toml [src-tauri/Cargo.toml]
 [dependencies]
-axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.20" }
-axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.20" }
+axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v7.0.0" }
+axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v7.0.0" }
 serde_json = "1"
 ```
 

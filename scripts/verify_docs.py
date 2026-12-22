@@ -3,8 +3,8 @@
 不是截图式检查：脚本真的加载构建产物、等前端握手成功、逐个点击 `.try-it__run`，
 把页面上渲染出来的消息流（JS → PY / PY → JS / 事件）读回来逐条记录。
 
-    core-py/.venv/bin/python docs/verify_docs.py
-    core-py/.venv/bin/python docs/verify_docs.py --page examples/call --headful
+    hosts/python/.venv/bin/python scripts/verify_docs.py
+    hosts/python/.venv/bin/python scripts/verify_docs.py --page examples/call --headful
 """
 
 from __future__ import annotations
@@ -152,7 +152,7 @@ def main(argv: list[str] | None = None) -> int:
     from PySide6.QtWidgets import QApplication
 
     import controller  # noqa: F401  注册 DemoController
-    from axon import AxonGUI, AxonMagicGUI
+    from axon.hosts.pyside6 import AxonGUI, AxonMagicGUI
 
     httpd = start_server(dist)
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
