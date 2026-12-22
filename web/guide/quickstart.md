@@ -36,7 +36,7 @@ macOS 上文档站客户端还没有签名/公证，从 [Releases](https://githu
 xattr -dr com.apple.quarantine AxonDocs
 ```
 
-自己 `pip install axon-gui` 写的应用不受这个影响。
+自己用 `axon-gui` 写的应用不受这个影响。
 
 ## 宿主侧
 
@@ -99,7 +99,7 @@ cd web && npm run dev       # 5173 端口
 WEB_ENV=dev python main.py  # 窗口直接连 5173
 ```
 
-**手写最小项目**（不走模板）：`pip install axon-gui` 会装好 PySide6 和 `axon` 包：Linux 还需要 `sudo apt-get install -y libxkbfile1`（Qt WebEngine 运行时）。`main.py` 见下，和网页侧 `index.html` 放同一目录：
+**手写最小项目**（不走模板）：`pip install "axon-gui[qt]"` 会装好 PySide6 和 `axon` 包（基础包 `pip install axon-gui` 不再拉 Qt）；Linux 还需要 `sudo apt-get install -y libxkbfile1`（Qt WebEngine 运行时）。`main.py` 见下，和网页侧 `index.html` 放同一目录：
 
 ```python [main.py]
 import sys
@@ -180,7 +180,7 @@ def main() -> int:
 
 ```bash [终端]
 cd myapp
-uv sync                                      # 同时装 axon-gui 与 pywebview>=6.2
+uv sync                                      # 同时装 axon-gui[webview] 与 pywebview>=6.2
 cd web && npm install && npm run build       # 构建前端
 cd ../.. && python main.py
 ```
@@ -192,7 +192,7 @@ cd web && npm run dev       # 5173 端口
 WEB_ENV=dev python main.py  # 窗口直接连 5173
 ```
 
-**手写最小项目**：装 `pip install axon-gui pywebview`，再装上面的 Linux 系统依赖。`main.py` 用 `PyWebviewHost` 替代 `AxonGUI`，页面 `index.html` 和另外两个宿主完全一样：
+**手写最小项目**：装 `pip install "axon-gui[webview]"`，再装上面的 Linux 系统依赖。`main.py` 用 `PyWebviewHost` 替代 `AxonGUI`，页面 `index.html` 和另外两个宿主完全一样：
 
 ```python [main.py]
 import functools
@@ -229,7 +229,7 @@ if __name__ == "__main__":
     raise SystemExit(main())
 ```
 
-写好后 `python main.py`。注意 `axon-gui` 包本身仍依赖 PySide6（`pip install axon-gui` 会把 PySide6 一起装上）；pywebview 的「不经 Qt」指的是窗口和 WebView 不经过 Qt WebEngine。
+写好后 `python main.py`。`axon-gui` 基础包从 6.0.20 起不再依赖 PySide6；pywebview 宿主用 `pip install "axon-gui[webview]"`，窗口和 WebView 不经过 Qt WebEngine。
 
 </template>
 <template #tauri>
@@ -277,8 +277,8 @@ fn main() {
 
 ```toml [Cargo.toml]
 [dependencies]
-axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.19", package = "axon-tauri-host" }
-axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.19", package = "axon-controller" }
+axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.20", package = "axon-tauri-host" }
+axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.20", package = "axon-controller" }
 ```
 
 构建前端、再跑 Rust 宿主（第一次会下载并编译 Tauri 依赖）：

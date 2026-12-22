@@ -9,10 +9,12 @@ Axon 分两层：
 
 | 宿主 | 安装 | 说明 |
 | --- | --- | --- |
-| Qt（默认）| `pip install axon-gui` | PySide6 + QWebEngine；`axon://` 资源、崩溃诊断齐全 |
-| pywebview | `pip install axon-gui pywebview` | 系统 WebView（WebKitGTK / WebView2 / WKWebView）；启动快、体积小、可无边框 |
+| Qt（默认）| `pip install "axon-gui[qt]"` | PySide6 + QWebEngine；`axon://` 资源、崩溃诊断齐全 |
+| pywebview | `pip install "axon-gui[webview]"` | 系统 WebView（WebKitGTK / WebView2 / WKWebView）；启动快、体积小、可无边框 |
 | Tauri 2（实验） | 仓库自带 `hosts/rust/tauri`，`cargo build --release` | Rust 宿主；三平台 WebView，`.deb` 可打包 |
 | MyGo（Go，实验） | 仓库自带 `hosts/go/mygo`，`go build ./cmd/axon-mygo`（Go 1.27+） | Go 宿主；MyGo 驱动系统 WebView（WebKitGTK / WebView2 / WKWebView）|
+
+`pip install axon-gui` 只装 Python SDK 与内核，不再带任何宿主依赖；按上表装对应 extra（`[qt]` / `[webview]`）。
 
 ```python
 from axon.hosts.pywebview import PyWebviewHost

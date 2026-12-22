@@ -36,7 +36,7 @@ The macOS docs client is not signed or notarized yet; before opening the client 
 xattr -dr com.apple.quarantine AxonDocs
 ```
 
-Apps you build yourself with `pip install axon-gui` are not affected.
+Apps you build yourself with `axon-gui` are not affected.
 
 ## Host side
 
@@ -99,7 +99,7 @@ cd web && npm run dev       # port 5173
 WEB_ENV=dev python main.py  # the window connects to 5173
 ```
 
-**Hand-wired minimal project** (no template): `pip install axon-gui` installs PySide6 and the `axon` package; on Linux also run `sudo apt-get install -y libxkbfile1` (Qt WebEngine runtime). Put this `main.py` next to the `index.html` from the web-side section:
+**Hand-wired minimal project** (no template): `pip install "axon-gui[qt]"` installs PySide6 and the `axon` package (the base `pip install axon-gui` no longer pulls Qt); on Linux also run `sudo apt-get install -y libxkbfile1` (Qt WebEngine runtime). Put this `main.py` next to the `index.html` from the web-side section:
 
 ```python [main.py]
 import sys
@@ -180,7 +180,7 @@ Three commands to run it:
 
 ```bash [terminal]
 cd myapp
-uv sync                                      # installs axon-gui and pywebview>=6.2
+uv sync                                      # installs axon-gui[webview] and pywebview>=6.2
 cd web && npm install && npm run build       # build the frontend
 cd ../.. && python main.py
 ```
@@ -192,7 +192,7 @@ cd web && npm run dev       # port 5173
 WEB_ENV=dev python main.py  # the window connects to 5173
 ```
 
-**Hand-wired minimal project**: `pip install axon-gui pywebview` plus the Linux system packages above. `main.py` uses `PyWebviewHost` instead of `AxonGUI`; the web-side `index.html` is exactly the same as for the other hosts:
+**Hand-wired minimal project**: `pip install "axon-gui[webview]"` plus the Linux system packages above. `main.py` uses `PyWebviewHost` instead of `AxonGUI`; the web-side `index.html` is exactly the same as for the other hosts:
 
 ```python [main.py]
 import functools
@@ -229,7 +229,7 @@ if __name__ == "__main__":
     raise SystemExit(main())
 ```
 
-Run it with `python main.py`. Note that `axon-gui` itself still depends on PySide6 (`pip install axon-gui` installs PySide6 too); "no Qt" for pywebview means the window and WebView do not go through Qt WebEngine.
+Run it with `python main.py`. Since 6.0.20 the base `axon-gui` package no longer depends on PySide6; the pywebview host installs with `pip install "axon-gui[webview]"`, and its window and WebView do not go through Qt WebEngine.
 
 </template>
 <template #tauri>
@@ -277,8 +277,8 @@ fn main() {
 
 ```toml [Cargo.toml]
 [dependencies]
-axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.19", package = "axon-tauri-host" }
-axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.19", package = "axon-controller" }
+axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.20", package = "axon-tauri-host" }
+axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v6.0.20", package = "axon-controller" }
 ```
 
 Build the frontend, then run the Rust host (the first run downloads and compiles Tauri dependencies):
