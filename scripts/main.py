@@ -129,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
 
     import controller  # noqa: F401  确保装饰器执行, 把 DemoController 注册进 WEB_NAME
 
-    from axon import AxonGUI, AxonMagicGUI
+    from axon.hosts.pyside6 import AxonGUI, AxonMagicGUI
 
     app = QApplication(sys.argv[:1])
     icon = icon_path()

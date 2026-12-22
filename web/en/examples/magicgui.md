@@ -21,7 +21,8 @@ no counterpart, and the Tauri host side is Rust with no Qt main thread. See the 
 from PySide6.QtCore import QThread
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from axon import AxonController, AxonMagicGUI
+from axon import AxonController
+from axon.hosts.pyside6 import AxonMagicGUI
 
 @AxonController("MainView")
 class DemoController:

@@ -16,6 +16,9 @@ Axon has two layers:
 
 `pip install axon-gui` installs only the Python SDK and kernel — no host dependency; install the matching extra from the table above (`[qt]` / `[webview]`).
 
+
+> Starting with 7.0.0 the Python runtime distribution root lives under `hosts/python/`; import the Qt host entries (`AxonGUI` / `AxonGUIOptions` / `AxonMagicGUI`) from `axon.hosts.pyside6` (the top-level `axon` package no longer exports them).
+
 ```python
 from axon.hosts.pywebview import PyWebviewHost
 
@@ -193,7 +196,7 @@ Python adapters live in `hosts/python/<framework>/`, front-end transports in `co
 The table is written on this page and in the host caps constants (`PYSIDE6_CAPS` / `_PYWEBVIEW_CAPS`; the Tauri caps live in `hosts/rust/tauri/src/lib.rs` and the verifier page `index_tauri.html`; the MyGo caps live in `hosts/go/mygo/host.go` and the verifier page `index_mygo.html`). A contract test in the framework repo pins the Python hosts and the fixed vocabulary together:
 
 ```bash
-cd core-py && uv run python tests/run_host_caps_tests.py
+cd hosts/python && uv run python tests/run_host_caps_tests.py
 ```
 
 It asserts three things: caps come only from the fixed 11-word vocabulary; both Python hosts match the expected sets exactly (which mirror this page's matrix); anything declared unsupported must raise `AxonCapabilityError` (never a silent no-op). CI runs it. The Tauri and MyGo hosts are each guarded by their own verifier (`__axonExpectedCaps` `need` / `forbid`) plus the three-platform smoke.

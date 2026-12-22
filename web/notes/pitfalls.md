@@ -1,3 +1,11 @@
+## Python 分发布局与 Qt 入口迁移（6.0.20 及以下）
+
+**症状**：从 6.x 文档复制 `from axon import AxonGUI` / `AxonMagicGUI` / `AxonGUIOptions` 在 7.0 上抛 `AttributeError: ... 已从顶层移除`；脚本里的 `core-py/...` 路径不存在；`axon-gui` 的 Python 运行时分发根找不到。
+
+**根因**：7.0.0 做破坏性布局调整：Python 运行时分发根从 `core-py/` 迁到 `hosts/python/`，Qt 宿主入口 `AxonGUI` / `AxonGUIOptions` / `AxonMagicGUI` 移入 `axon.hosts.pyside6`，顶层 `axon` 只保留宿主无关 API，不再提供兼容 re-export。
+
+**修法**：升级到 `axon-gui>=7.0.0`（npm `^3.0.0`；Rust 依赖用 tag `v7.0.0`），Qt 宿主装 `pip install "axon-gui[qt]"`，并把导入改为 `from axon.hosts.pyside6 import AxonGUI, AxonGUIOptions, AxonMagicGUI`；仓库内命令改在 `hosts/python/` 下执行（`cd hosts/python && uv sync --extra qt --extra dev`）。`axon-shell` 0.6.0 起依赖 `axon-gui[qt]>=7.0.0`。
+
 ## 按宿主安装 extra：`pip install axon-gui` 仍会拉 Qt（6.0.19 及以下）
 
 **症状**：只想用 pywebview 宿主（不装 Qt）的工程，`pip install axon-gui` 仍会把 `PySide6` 及整个 Qt WebEngine 装进来；或者从 6.0.20 起照旧文档装包后，`from axon import AxonGUI` 报缺少 PySide6；`axon-gui init` 生成的 pywebview 工程在 `python main.py` 时 import 不到 `axon.hosts.pywebview`。
@@ -284,7 +292,7 @@ Go 的 `fmt.Println`、C# 的 `Console.WriteLine`）默认也写 stdout，于是
 - 症状：`pip install axon-gui` 之后跑 `axon-gui init myapp`，生成的项目里没有
   `vendor/axon-core/dist`（也没有 `vendor/axon-py`），`npm install` 直接 `TS2307: Cannot find module 'axon-gui'`。
 - 根因：`cli.py` 只在"当前包位于仓库里"时才做 vendor；装成包运行时走的是另一条分支，只拷了模板。
-- 修法：两条分支合成一条——包外运行时从 GitHub main 归档取 `template/` + `core-js/` + `core-py/`，
+- 修法：两条分支合成一条——包外运行时从 GitHub main 归档取 `template/` + `core-js/` + `hosts/python/`，
   再统一做 vendor；`core-js/dist` 提交进仓库（并在 CI 里校验与 `lib/` 同步），归档里没有时退回
   npm 上同版本的预构建产物。
 
@@ -331,7 +339,7 @@ Go 的 `fmt.Println`、C# 的 `Console.WriteLine`）默认也写 stdout，于是
   2. **后缀区间**（`bytes=-50`）：Qt 会按末尾 50 字节算出正确的 `Content-Range`，但读的时候仍从设备
      当前位置开始，于是正文是文件头、头写的是文件尾。修法：后缀区间自己把设备 `seek(start)` 再 reply。
 - **不实现的**：多区间（`bytes=0-99,200-299`，multipart/byteranges）按整份回 `200`，RFC 允许。
-- **验证台**：`core-py/tests/run_media_tests.py`（11 条，真 `<video>` + 4 个 fetch 区间），核的是
+- **验证台**：`hosts/python/tests/run_media_tests.py`（11 条，真 `<video>` + 4 个 fetch 区间），核的是
   「跳转后 `currentTime` 落在目标」「`seekable` 覆盖全段」「切出来的字节首末位对得上」而不是只看状态码。
 
 ## 为什么 Python 的类型提示不用 pyright
@@ -383,7 +391,7 @@ twoslash / Python 悬停这两条路径是「自己用 shiki 渲染好 HTML 再�
 
 6.0.7 把宿主适配收成包：`axon.hosts.qt` / `axon.hosts.pywebview` 的导入**不变**，但
 `axon.hosts.qt_magicgui` 已不存在——`AxonMagicGUI` 改从 `axon.hosts.qt.magicgui` 导入
-（通常直接 `from axon import AxonMagicGUI` 即可）。前端传输的源码路径也变成
+（7.0 起从 `axon.hosts.pyside6` 导入：`from axon.hosts.pyside6 import AxonMagicGUI`）。前端传输的源码路径也变成
 `core-js/lib/hosts/{qt,pywebview,tauri}.ts`；包导出名（`QWebChannelTransport` 等）不变。
 
 ## 悬停框里冒出一行 `<!--::markdown-it-async::…-->`

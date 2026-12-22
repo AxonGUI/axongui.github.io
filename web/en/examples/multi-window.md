@@ -79,7 +79,7 @@ Say the `main` window wants the `charts` window to reload its data.
 <template #python>
 
 ```python [main.py]
-from axon import AxonGUI, AxonMagicGUI
+from axon.hosts.pyside6 import AxonGUI, AxonMagicGUI
 
 app = QApplication([])
 AxonMagicGUI()
@@ -334,7 +334,8 @@ To open a new window from JS, let the host do it:
 @AxonController("main")
 class Shell:
     def open_window(self, web_name: str, url: str) -> bool:
-        from axon import AxonCross, AxonGUI
+        from axon import AxonCross
+from axon.hosts.pyside6 import AxonGUI
 
         if AxonCross.has(web_name):
             return False
