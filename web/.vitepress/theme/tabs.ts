@@ -1,13 +1,14 @@
 import { ref } from "vue";
 
 /** 文档站的两组页签：宿主（快速开始用）与宿主语言（示例 / API 用）。 */
-export type HostId = "pyside6" | "pywebview" | "tauri";
+export type HostId = "pyside6" | "pywebview" | "tauri" | "mygo";
 export type LangId = "python" | "rust";
 
 export const HOSTS: { id: HostId; label: string }[] = [
   { id: "pyside6", label: "PySide6" },
   { id: "pywebview", label: "pywebview" },
   { id: "tauri", label: "Tauri 2" },
+  { id: "mygo", label: "MyGo (Go)" },
 ];
 
 export const activeHost = ref<HostId>("pyside6");
@@ -15,7 +16,7 @@ export const activeLang = ref<LangId>("python");
 
 const HOST_KEY = "axon-docs-host";
 const LANG_KEY = "axon-docs-lang";
-const HOST_IDS: HostId[] = ["pyside6", "pywebview", "tauri"];
+const HOST_IDS: HostId[] = ["pyside6", "pywebview", "tauri", "mygo"];
 const LANG_IDS: LangId[] = ["python", "rust"];
 
 /** 客户端挂载时从 localStorage 恢复选择；服务端渲染期间不碰 window。 */

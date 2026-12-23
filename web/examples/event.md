@@ -11,7 +11,7 @@
 | JS → 宿主 | `AxonEvent.dispatchPYEvent({ type, args })` | Python：`AxonEvent.add_listener(type, fn)`（Rust 暂无公共订阅 API，见下） |
 | 宿主 → JS | Python：`AxonEvent.dispatch_js_event(web, type, args)`；Rust：`js::call("AxonEvent", "dispatchEvent", …)` | `AxonEvent.addListener(type, fn)` |
 
-窗口之间的广播（`AxonCross.emit`）也是宿主 → JS 方向，见[跨窗口交互](/examples/multi-window)。宿主侧代码分 Python / Rust 两档，网页侧三种宿主通用。
+窗口之间的广播（`AxonCross.emit`）也是宿主 → JS 方向，见[跨窗口交互](/examples/multi-window)。宿主侧代码分 Python / Rust 两档（Go 宿主见 [Go 控制器](/guide/controllers/go)），网页侧四种宿主通用。
 
 ## 方向一：JS → 宿主
 

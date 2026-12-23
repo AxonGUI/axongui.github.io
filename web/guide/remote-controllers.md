@@ -156,7 +156,7 @@ stdio 上的一行一个 JSON，启动先发 `hello`（带协议版本、方法/
 
 ## 当前限制
 
-- 挂载入口按宿主不同：Python 宿主（PySide6 / pywebview）显式 `AxonController.register(RemoteController(…))`；Tauri 宿主用环境变量 `AXON_REMOTE="命令 参数…"` 挂一个进程外控制器（见[宿主侧 API](/api/python)）。三套宿主都支持进程外控制器。
+- 挂载入口按宿主不同：Python 宿主（PySide6 / pywebview）显式 `AxonController.register(RemoteController(…))`；Tauri 宿主用环境变量 `AXON_REMOTE="命令 参数…"` 挂一个进程外控制器（见[宿主侧 API](/api/python)）。四套宿主都支持进程外控制器。
 - 每次属性读写都是一次往返；高频小属性建议改成方法一次取回。
 - 事件（`AxonEvent`）的发布方目前仍是宿主（Python 侧 `dispatch_js_event` / Tauri 侧由页面回调驱动），外部控制器还不能订阅；后续版本补。
 

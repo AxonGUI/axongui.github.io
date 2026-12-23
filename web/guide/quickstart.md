@@ -2,10 +2,10 @@
 
 一个 Axon 应用由两部分组成：
 
-- **宿主侧**：打开窗口、承载页面，并让页面调得到你的代码。三种宿主任选一个：**PySide6**（Qt WebEngine）、**pywebview**（系统 WebView）、**Tauri 2**（Rust 宿主）。
-- **网页侧**：一个普通 HTML / Vue 页面，放在窗口里显示。三种宿主共用同一套前端 `Axon` API，**页面代码完全一样**。
+- **宿主侧**：打开窗口、承载页面，并让页面调得到你的代码。四种宿主任选一个：**PySide6**（Qt WebEngine）、**pywebview**（系统 WebView）、**Tauri 2**（Rust 宿主）、**MyGo**（Go 宿主）。
+- **网页侧**：一个普通 HTML / Vue 页面，放在窗口里显示。四种宿主共用同一套前端 `Axon` API，**页面代码完全一样**。
 
-选一个宿主看它那侧的快速开始（下面三个页签）；「网页侧」是公共的，在页签后面。各宿主能力的差别见[宿主能力矩阵](/guide/hosts)。还没弄清 Axon 是什么？先看[什么是 Axon](/guide/what-is-axon)。
+选一个宿主看它那侧的快速开始（下面四个页签）；「网页侧」是公共的，在页签后面。各宿主能力的差别见[宿主能力矩阵](/guide/hosts)。还没弄清 Axon 是什么？先看[什么是 Axon](/guide/what-is-axon)。
 
 ## 选宿主
 
@@ -14,21 +14,24 @@
 | **PySide6** | Qt WebEngine | Python（`AxonGUI`） | `pyside6-vue` / `pyside6-react` / `pyside6-angular`，都支持 `--shell` |
 | **pywebview** | 系统 WebView（WebKitGTK / WKWebView / WebView2） | Python（`PyWebviewHost`） | `pywebview-vanilla` / `pywebview-vue` / `pywebview-react` / `pywebview-angular` |
 | **Tauri 2** | 系统 WebView（wry） | Rust（`axon-tauri-host`） | `tauri-vue` / `tauri-react` / `tauri-angular` |
+| **MyGo** | 系统 WebView（MyGo） | Go（`axon-mygo` 宿主 + `sdk/go`） | `mygo-vue` / `mygo-react` / `mygo-angular` |
 
 - 要**最全能力**（托盘、`AxonMagicGUI` 回 Qt 主线程、无边框壳 `axon-shell`）→ PySide6。
 - 要**窗口不经过 Qt WebEngine**（系统 WebView 更轻）但宿主仍用 Python → pywebview（能力是三方对齐后的最小集：没有 `tray`、`window.drag`/`window.menu`，也没有 `--shell`）。
 - 要**宿主用 Rust**、体积最小 → Tauri（窗口由宿主创建，没有 `window.multi` / 无边框；有 `axon://` + Range 与托盘；`window_control` 是 9 种操作的最小集）。
+- 要**宿主用 Go**、不依赖 Python 或 Rust → MyGo（Go 1.27+；窗口由 MyGo 驱动系统 WebView；有 `window.control`、`window.screens`、`asset`、`scheme.range`、`codec`，没有 `window.multi` / 无边框 / 托盘）。
 
 ## 前置条件
 
 | 需要 | 什么时候 | 说明 |
 | --- | --- | --- |
 | Python 3.12 / 3.13 / 3.14 / 3.15 | PySide6、pywebview | `python --version` 确认。四个版本都在 CI 里跑真 WebEngine（元数据写 `>=3.12,<3.16`，见[验证记录](/notes/verified)） |
-| Node.js 20+ | 三种宿主（模板前端构建）；纯 HTML 页面不需要 | |
+| Node.js 20+ | 四种宿主（模板前端构建）；纯 HTML 页面不需要 | |
+| Go 1.27+ | MyGo | `go version` 确认（MyGo v0.11 的约束） |
 | Rust 工具链（`rustup`） | Tauri | `cargo --version` 确认 |
 | Linux 系统库 | 每种宿主不同 | 各自页签里给了 `apt-get` 行（PySide6 要 `libxkbfile1`；pywebview 要系统 WebKitGTK；Tauri 要 `libwebkit2gtk-4.1-dev` 等） |
 
-平台支持：Windows 10/11 x64、Linux x64、macOS（arm64 与 x86_64）三种宿主都支持。验证范围各不同：PySide6 在 Linux 与 macOS 两架构有当前档验证台读数（Windows 真机读数停在 5.8.6 的 37 条档）；pywebview 在 Linux / macOS arm64 跑完整验证台、Windows 跑打包后的 WebView2 窗口；Tauri 在 Linux 跑 53 条验证台、三平台跑开窗冒烟。全部读数见[验证记录](/notes/verified)。
+平台支持：Windows 10/11 x64、Linux x64、macOS（arm64 与 x86_64）四种宿主都支持。验证范围各不同：PySide6 在 Linux 与 macOS 两架构有当前档验证台读数（Windows 真机读数停在 5.8.6 的 37 条档）；pywebview 在 Linux / macOS arm64 跑完整验证台、Windows 跑打包后的 WebView2 窗口；Tauri 在 Linux 跑 53 条验证台、三平台跑开窗冒烟；MyGo 在 Linux 跑 53 条验证台、三平台跑开窗冒烟（Go 1.27+）。全部读数见[验证记录](/notes/verified)。
 
 macOS 上文档站客户端还没有签名/公证，从 [Releases](https://github.com/AxonGUI/axongui.github.io/releases/latest) 下载后第一次打开前要去掉隔离标记：
 
@@ -292,11 +295,73 @@ cd ../src-tauri && cargo run --release
 说明：Rust 侧控制器方法都是同步方法（每个调用在宿主的工作线程里执行，不阻塞页面）；`async fn` 控制器方法 Rust SDK 暂不支持。其他语言（Node / Go / C#）的控制器可以走进程外 SDK，见[多语言控制器](/guide/remote-controllers)；Rust 的控制器宏也见于[Rust 控制器](/guide/controllers/rust)。
 
 </template>
+<template #mygo>
+
+MyGo 的宿主是 Go 进程（`hosts/go/mygo`），控制器用 Go 写在 `host/main.go` 里。`axon-gui init` 目前只生成 Python 宿主的项目；MyGo 模板在 [AxonGUI/templates](https://github.com/AxonGUI/templates) 里，直接克隆取用：
+
+```bash [终端]
+git clone https://github.com/AxonGUI/templates.git
+cd templates/mygo-vue        # 或 mygo-react / mygo-angular
+```
+
+需要 Go 1.27+ 和平台 WebView 依赖。Linux（Ubuntu）上：
+
+```bash [终端]
+sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev
+```
+
+三个模板的入口都是 `host/main.go`：
+
+```go [main.go]
+package main
+
+import (
+	"github.com/AxonGUI/Axon/hosts/go/mygo"
+	"github.com/egoist/mygo"
+)
+
+type Greeter struct{}
+
+func (g *Greeter) Greet(name string) string { return "你好，" + name + "！" }
+func (g *Greeter) Add(a, b int) int         { return a + b }
+
+func main() {
+	host := axonmygo.New(axonmygo.WebRootFromEnv("../web/dist"), &Greeter{})
+	if err := host.JSInstall(); err != nil { panic(err) }
+	mygo.App.WhenReady(func() {
+		host.OpenWindow(host.MainLabel(), mygo.WindowOptions{
+			Title: "Axon MyGo", URL: host.DefaultPage(), Width: 900, Height: 600,
+		})
+	})
+	mygo.App.Run()
+}
+```
+
+`host/go.mod` 从模块标签依赖宿主与 Go SDK：
+
+```go [go.mod]
+require (
+	github.com/AxonGUI/Axon/hosts/go/mygo v0.1.0
+	github.com/AxonGUI/Axon/sdk/go v0.3.0
+	github.com/egoist/mygo v0.11.1
+)
+```
+
+构建前端、再跑 Go 宿主：
+
+```bash [终端]
+cd web && npm install && npm run build
+cd ../host && go run .
+```
+
+说明：Go 控制器方法在前端可 `await Axon.Greeter.greet("Axon")` 直接调用，规则见 [Go 控制器](/guide/controllers/go)；MyGo 宿主能力与平台范围见[宿主能力矩阵](/guide/hosts)。
+
+</template>
 </HostTabs>
 
 ## 网页侧
 
-三种宿主用的是同一套 `Axon` 前端 API：`await AxonInit()` 握手之后，`await Axon.<控制器>.<方法>(...)` 就调到宿主侧代码。网页侧不需要知道窗口是谁开的。最小示例（和三个宿主页签里的 `main.py` 配套，放同一目录的 `index.html`，经过打包器时把 `window.axon` 换成 `import { Axon, AxonInit } from "axon-gui"`）：
+四种宿主用的是同一套 `Axon` 前端 API：`await AxonInit()` 握手之后，`await Axon.<控制器>.<方法>(...)` 就调到宿主侧代码。网页侧不需要知道窗口是谁开的。最小示例（和四个宿主页签里的宿主入口配套，放同一目录的 `index.html`，经过打包器时把 `window.axon` 换成 `import { Axon, AxonInit } from "axon-gui"`）：
 
 ```html [index.html]
 <!doctype html>
@@ -318,7 +383,7 @@ cd ../src-tauri && cargo run --release
       })();
 
       document.getElementById("run").addEventListener("click", async () => {
-        // 这一行就调到宿主侧的 Greeter.greet；三种宿主写法相同
+        // 这一行就调到宿主侧的 Greeter.greet；四种宿主写法相同
         document.getElementById("out").textContent = await Axon.Greeter.greet("Axon");
       });
     </script>
@@ -326,7 +391,7 @@ cd ../src-tauri && cargo run --release
 </html>
 ```
 
-窗口里点一下「调用宿主」，页面上出现 `你好, Axon!` —— 这句话是你的宿主代码算完传回来的。之后所有示例（[调用宿主方法](/examples/call)、[属性](/examples/property)等到）里，网页侧代码三种宿主通用；宿主侧代码可以用页面顶部的 **Python / Rust** 页签切换。
+窗口里点一下「调用宿主」，页面上出现 `你好, Axon!` —— 这句话是你的宿主代码算完传回来的。之后所有示例（[调用宿主方法](/examples/call)、[属性](/examples/property)等到）里，网页侧代码四种宿主通用；宿主侧代码可以用页面顶部的 **Python / Rust** 页签切换，Go 宿主见 [Go 控制器](/guide/controllers/go)。
 
 ::: tip 用打包器（Vite / webpack）时
 页面里改成 `import { Axon, AxonInit } from "axon-gui";` 即可。官方模板都是这么写的。
@@ -338,5 +403,5 @@ cd ../src-tauri && cargo run --release
 - [读写属性](/examples/property)：属性怎么双向同步
 - [从宿主调 JS](/examples/py-to-js)：反方向的调用
 - [事件](/examples/event)：不等返回值的那种通知
-- [宿主能力矩阵](/guide/hosts)：三种宿主各自支持什么
+- [宿主能力矩阵](/guide/hosts)：四种宿主各自支持什么
 - [架构与消息流](/guide/architecture)：一次调用到底经过了什么

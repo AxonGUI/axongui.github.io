@@ -176,7 +176,7 @@ methods/properties self-description), then answers `call` / `get` / `set` with `
 - How it is attached depends on the host: a Python host (PySide6 / pywebview) registers it explicitly
   with `AxonController.register(RemoteController(…))`; the Tauri host attaches one out-of-process
   controller through the `AXON_REMOTE="command args…"` environment variable (see the
-  [host-side API](/en/api/python)). All three hosts support out-of-process controllers.
+  [host-side API](/en/api/python)). All four hosts support out-of-process controllers.
 - Every property read/write is a round trip; for hot small properties prefer one method call.
 - Events (`AxonEvent`) are still published host-side (Python `dispatch_js_event`, or driven from the page
   on Tauri); subscribing from an external controller comes later.

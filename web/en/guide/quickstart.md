@@ -2,10 +2,10 @@
 
 An Axon app has two halves:
 
-- **Host side**: opens the window, hosts the page, and exposes your code to it. Pick one of three hosts: **PySide6** (Qt WebEngine), **pywebview** (system WebView), or **Tauri 2** (Rust host).
-- **Web side**: an ordinary HTML / Vue page displayed in the window. All three hosts share the same front-end `Axon` API — **the page code is identical**.
+- **Host side**: opens the window, hosts the page, and exposes your code to it. Pick one of four hosts: **PySide6** (Qt WebEngine), **pywebview** (system WebView), **Tauri 2** (Rust host), or **MyGo** (Go host).
+- **Web side**: an ordinary HTML / Vue page displayed in the window. All four hosts share the same front-end `Axon` API — **the page code is identical**.
 
-Pick your host's tab for the host-side quickstart below; the web side (shared by all hosts) follows the tabs. For what each host can do, see the [host capability matrix](/en/guide/hosts). New to Axon? Start with [What is Axon](/en/guide/what-is-axon).
+Pick your host's tab for the host-side quickstart below (four tabs); the web side (shared by all hosts) follows the tabs. For what each host can do, see the [host capability matrix](/en/guide/hosts). New to Axon? Start with [What is Axon](/en/guide/what-is-axon).
 
 ## Pick a host
 
@@ -14,21 +14,24 @@ Pick your host's tab for the host-side quickstart below; the web side (shared by
 | **PySide6** | Qt WebEngine | Python (`AxonGUI`) | `pyside6-vue` / `pyside6-react` / `pyside6-angular`, all support `--shell` |
 | **pywebview** | system WebView (WebKitGTK / WKWebView / WebView2) | Python (`PyWebviewHost`) | `pywebview-vanilla` / `pywebview-vue` / `pywebview-react` / `pywebview-angular` |
 | **Tauri 2** | system WebView (wry) | Rust (`axon-tauri-host`) | `tauri-vue` / `tauri-react` / `tauri-angular` |
+| **MyGo** | system WebView (MyGo) | Go (`axon-mygo` host + `sdk/go`) | `mygo-vue` / `mygo-react` / `mygo-angular` |
 
 - Need the **broadest capability set** (tray, `AxonMagicGUI` back to the Qt main thread, the frameless `axon-shell` chrome)? → PySide6.
 - Need the **window to skip Qt WebEngine** (smaller, faster system WebView) but keep the host in Python? → pywebview (the aligned minimal set: no `tray`, no `window.drag` / `window.menu`, no `--shell`).
 - Need a **Rust host** and the smallest footprint? → Tauri (the window is created by the host: no `window.multi`, no frameless; has `axon://` + Range and tray; `window_control` is a 9-op minimal set).
+- Need a **Go host** with no Python or Rust runtime? → MyGo (Go 1.27+; MyGo drives the system WebView; has `window.control`, `window.screens`, `asset`, `scheme.range`, `codec`; no `window.multi`, frameless or tray).
 
 ## Prerequisites
 
 | Need | When | Notes |
 | --- | --- | --- |
 | Python 3.12 / 3.13 / 3.14 / 3.15 | PySide6, pywebview | check with `python --version`. All four run real WebEngine in CI (metadata says `>=3.12,<3.16`, see [verification](/en/notes/verified)) |
-| Node.js 20+ | all three hosts (template front-end builds); a plain HTML page does not need it | |
+| Node.js 20+ | all four hosts (template front-end builds); a plain HTML page does not need it | |
+| Go 1.27+ | MyGo | check with `go version` (MyGo v0.11 requires it) |
 | Rust toolchain (`rustup`) | Tauri | check with `cargo --version` |
 | Linux system libraries | differs per host | each tab has its `apt-get` line (PySide6 needs `libxkbfile1`; pywebview needs the system WebKitGTK; Tauri needs `libwebkit2gtk-4.1-dev` etc.) |
 
-Platforms: Windows 10/11 x64, Linux x64, macOS (arm64 and x86_64) — all three hosts are supported. Verification coverage differs: PySide6 has current-tier verifier readings on Linux and both macOS architectures (the Windows real-machine reading is still at the 37-case 5.8.6 tier); pywebview runs the full verifier on Linux / macOS arm64 and a packaged WebView2 window on Windows; Tauri runs the 53-case verifier on Linux and a window smoke on all three platforms. All readings are in the [verification notes](/en/notes/verified).
+Platforms: Windows 10/11 x64, Linux x64, macOS (arm64 and x86_64) — all four hosts are supported. Verification coverage differs: PySide6 has current-tier verifier readings on Linux and both macOS architectures (the Windows real-machine reading is still at the 37-case 5.8.6 tier); pywebview runs the full verifier on Linux / macOS arm64 and a packaged WebView2 window on Windows; Tauri runs the 53-case verifier on Linux and a window smoke on all three platforms; MyGo runs the 53-case verifier on Linux and a window smoke on all three platforms (Go 1.27+). All readings are in the [verification notes](/en/notes/verified).
 
 The macOS docs client is not signed or notarized yet; before opening the client downloaded from [Releases](https://github.com/AxonGUI/axongui.github.io/releases/latest), clear the quarantine flag:
 
@@ -292,11 +295,73 @@ cd ../src-tauri && cargo run --release
 Note: Rust controller methods are synchronous (each call runs on a host worker thread, never blocking the page); `async fn` controller methods are not supported by the Rust SDK yet. Controllers in Node / Go / C# can run out-of-process — see [multi-language controllers](/en/guide/remote-controllers); the Rust controller macro is documented in [Rust controllers](/en/guide/controllers/rust).
 
 </template>
+<template #mygo>
+
+A MyGo host is a Go process (`hosts/go/mygo`); controllers are written in Go in `host/main.go`. `axon-gui init` currently generates Python-host projects only; the MyGo templates live in [AxonGUI/templates](https://github.com/AxonGUI/templates) — clone it and use them from there:
+
+```bash [terminal]
+git clone https://github.com/AxonGUI/templates.git
+cd templates/mygo-vue        # or mygo-react / mygo-angular
+```
+
+You need Go 1.27+ and the platform WebView dependencies. On Linux (Ubuntu):
+
+```bash [terminal]
+sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev
+```
+
+The entry point of all three templates is `host/main.go`:
+
+```go [main.go]
+package main
+
+import (
+	"github.com/AxonGUI/Axon/hosts/go/mygo"
+	"github.com/egoist/mygo"
+)
+
+type Greeter struct{}
+
+func (g *Greeter) Greet(name string) string { return "Hello, " + name + "!" }
+func (g *Greeter) Add(a, b int) int         { return a + b }
+
+func main() {
+	host := axonmygo.New(axonmygo.WebRootFromEnv("../web/dist"), &Greeter{})
+	if err := host.JSInstall(); err != nil { panic(err) }
+	mygo.App.WhenReady(func() {
+		host.OpenWindow(host.MainLabel(), mygo.WindowOptions{
+			Title: "Axon MyGo", URL: host.DefaultPage(), Width: 900, Height: 600,
+		})
+	})
+	mygo.App.Run()
+}
+```
+
+`host/go.mod` pulls the host and Go SDK from module tags:
+
+```go [go.mod]
+require (
+	github.com/AxonGUI/Axon/hosts/go/mygo v0.1.0
+	github.com/AxonGUI/Axon/sdk/go v0.3.0
+	github.com/egoist/mygo v0.11.1
+)
+```
+
+Build the frontend, then run the Go host:
+
+```bash [terminal]
+cd web && npm install && npm run build
+cd ../host && go run .
+```
+
+Note: Go controller methods are called from the page as `await Axon.Greeter.greet("Axon")`; see [Go controllers](/en/guide/controllers/go) for the rules, and the [host capability matrix](/en/guide/hosts) for MyGo capabilities and platform coverage.
+
+</template>
 </HostTabs>
 
 ## Web side
 
-All three hosts use the same `Axon` front-end API: after the `await AxonInit()` handshake, `await Axon.<Controller>.<method>(...)` calls host-side code. The page never needs to know which host opened the window. Minimal example (sits next to the `main.py` from any host tab as `index.html`; with a bundler replace `window.axon` by `import { Axon, AxonInit } from "axon-gui"`):
+All four hosts use the same `Axon` front-end API: after the `await AxonInit()` handshake, `await Axon.<Controller>.<method>(...)` calls host-side code. The page never needs to know which host opened the window. Minimal example (sits next to the host entry from any host tab as `index.html`; with a bundler replace `window.axon` by `import { Axon, AxonInit } from "axon-gui"`):
 
 ```html [index.html]
 <!doctype html>
@@ -318,7 +383,7 @@ All three hosts use the same `Axon` front-end API: after the `await AxonInit()` 
       })();
 
       document.getElementById("run").addEventListener("click", async () => {
-        // one line calls Greeter.greet on the host; identical on all three hosts
+        // one line calls Greeter.greet on the host; identical on all four hosts
         document.getElementById("out").textContent = await Axon.Greeter.greet("Axon");
       });
     </script>

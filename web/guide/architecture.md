@@ -20,7 +20,7 @@ web page (Vue / HTML)                      host process (Python / Rust)
 左边是网页（Vue、React 或者一个手写 HTML 页面），右边是宿主进程（Python 或 Rust），都在同一个宿主窗口里。
 两条路由方向相反：`AxonJSCall` 由网页发往宿主，`AxonPYCall` 由宿主发往网页；它们都跑在宿主通道上——
 PySide6 是 Qt WebEngine 的 QWebChannel，pywebview 是系统 WebView 的桥，Tauri 是 Rust 宿主的 IPC。
-参数与返回值走 JSON 序列化，三套宿主对外是同一套消息语义（见[宿主能力矩阵](/guide/hosts)）。
+参数与返回值走 JSON 序列化，四套宿主对外是同一套消息语义（见[宿主能力矩阵](/guide/hosts)）。
 
 两条路由的分工：
 

@@ -49,8 +49,8 @@ js::call("MainView", "Chart.redraw", vec![serde_json::json!([1, 2, 3])], 5000)?;
 - **传输优化是自动的。** 同一轮事件循环里的多个调用合成一条消息发出去；≥ 256 KB 的字符串自动 gzip
   （两端都支持时）；图片、PDF、视频这类大块数据走 `axon://` 资源 URL，由浏览器直接读，
   不进通道、不做 base64；Store 读的是本地缓存，只有写才发消息；窗口状态事件 60 ms 合并。
-- **一份页面代码，三种宿主。** 同一份页面在 PySide6、pywebview、Tauri 上语义一致；
-  Python 控制器代码在 PySide6 与 pywebview 之间通用，只有开窗口那几行不同。
+- **一份页面代码，四种宿主。** 同一份页面在 PySide6、pywebview、Tauri 2、MyGo 上语义一致；
+  Python 控制器代码在 PySide6 与 pywebview 之间通用，Rust / Go 宿主分别用各自的 SDK，只有开窗口那几行不同。
   宿主能力差异由 `Axon.caps` 声明，见[宿主能力矩阵](/guide/hosts)。
 - **进程外控制器。** 已有的 Node / Go / C# / Rust 服务包一层 SDK 就能被页面
   `await Axon.Echo.add(1, 2)` 调用；崩溃只影响在途请求，下一次调用自动重拉。
@@ -63,14 +63,14 @@ js::call("MainView", "Chart.redraw", vec![serde_json::json!([1, 2, 3])], 5000)?;
 | --- | --- | --- |
 | [`axon-gui`](https://pypi.org/project/axon-gui/)（Python + npm） | 运行时：通道、`Axon` 语法糖、事件、Store、跨窗口（Python 与 JS 两份包） | 必须 |
 | [`axon-shell`](https://github.com/AxonGUI/AxonShell) | 可选外观层：无边框窗口、拖拽/缩放命中、窗口控制、原生菜单 | 想要自绘标题栏时 |
-| [`templates`](https://github.com/AxonGUI/templates) | 10 套起步模板：PySide6 / pywebview / Tauri 三个宿主 × Vue 3 / React 19 / Angular 22，外加 pywebview-vanilla | `axon-gui init` 取 Python 宿主模板；Tauri 模板从仓库克隆 |
+| [`templates`](https://github.com/AxonGUI/templates) | 13 套起步模板：PySide6 / pywebview / Tauri 2 / MyGo 四个宿主，Vue 3 / React 19 / Angular 22 三种前端，外加 pywebview-vanilla | `axon-gui init` 取 Python 宿主模板；Tauri / MyGo 模板从仓库克隆 |
 
 ## 一次调用是怎么走的
 
 以 `await Axon.Cart.total("CNY")` 为例：
 
 1. JS 侧 `Axon.Cart.total("CNY")` 发出一个 `call`，带 `call_id`；
-2. 经宿主通道进入宿主进程（PySide6 的 `QWebChannel` / pywebview 的 WebView 桥 / Tauri 的 IPC），按控制器名找到对象、按方法名找到函数；
+2. 经宿主通道进入宿主进程（PySide6 的 `QWebChannel` / pywebview 的 WebView 桥 / Tauri 的 IPC / MyGo 的页桥），按控制器名找到对象、按方法名找到函数；
 3. 普通方法进线程池执行（Python 宿主的 `async def` 进独立的 asyncio 循环）；
 4. 返回值（或异常）带着同一个 `call_id` 回到 JS，Promise resolve / reject。
 

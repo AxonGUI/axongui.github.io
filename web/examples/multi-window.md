@@ -309,7 +309,7 @@ async function pingCharts() {
 
 窗口一被宿主建出来就在表里，但这不代表它页面里的控制器已经注册好：页面完成 `AxonInit()` 并通知宿主之前，这个窗口处于**未就绪**状态。对未就绪窗口点名调用（`AxonCross.call` / `web()` / `emit_to`，或宿主侧 `call_js` 等）会**立即失败**并写明原因（``AxonWindowNotReadyError: 窗口 `charts` 还没有就绪（页面还没有完成 AxonInit）``），不会等到超时；`broadcast` 仍会打到其它已就绪窗口，未就绪的那一项返回 `{web: "charts", ok: false, error: "AxonWindowNotReadyError: …"}`；`emit` 跳过未就绪窗口、不计入 `count`。先等对方回一次话（例如轮询调一次它的方法）再正式调用。
 
-PySide6 / pywebview / Tauri 三个宿主是同一套行为；JS 侧收到的这些宿主错误都是 `AxonRemoteError`，`message` 以 `AxonWindowNotReadyError: …` 或 `AxonNotConnectedError: …` 开头。
+PySide6 / pywebview / Tauri 四个宿主是同一套行为；JS 侧收到的这些宿主错误都是 `AxonRemoteError`，`message` 以 `AxonWindowNotReadyError: …` 或 `AxonNotConnectedError: …` 开头。
 
 窗口关闭时会自动从表里摘掉；对已经关掉的窗口发起调用会立刻失败，而不是一直挂着：
 

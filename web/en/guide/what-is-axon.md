@@ -54,8 +54,8 @@ default part of the framework:
   video — are served as `axon://` asset URLs that the browser reads directly, never through the channel or
   base64; Store reads hit a local cache and only writes send a message; window-state events are coalesced over
   60 ms.
-- **One page, three hosts.** The same page has the same semantics on PySide6, pywebview and Tauri; Python
-  controller code is shared between PySide6 and pywebview (only the few lines that open the window differ).
+- **One page, four hosts.** The same page has the same semantics on PySide6, pywebview, Tauri 2 and MyGo; Python
+  controller code is shared between PySide6 and pywebview, while Rust and Go hosts use their own SDKs (only the few lines that open the window differ).
   Host capability differences are declared in `Axon.caps` — see the [host capability matrix](/en/guide/hosts).
 - **Out-of-process controllers.** An existing Node / Go / C# / Rust service wrapped in an SDK is callable as
   `await Axon.Echo.add(1, 2)`; a crash only affects in-flight requests and the next call respawns it.
@@ -68,7 +68,7 @@ default part of the framework:
 | --- | --- | --- |
 | [`axon-gui`](https://pypi.org/project/axon-gui/) (Python + npm) | Runtime: channels, `Axon` sugar, events, Store, cross-window (a Python package and a JS package) | yes |
 | [`axon-shell`](https://github.com/AxonGUI/AxonShell) | Optional chrome: frameless window, drag/resize hit-testing, window controls, native menus | for custom title bars |
-| [`templates`](https://github.com/AxonGUI/templates) | 10 starters: PySide6 / pywebview / Tauri × Vue 3 / React 19 / Angular 22, plus pywebview-vanilla | `axon-gui init` for Python-host templates; clone the repo for Tauri |
+| [`templates`](https://github.com/AxonGUI/templates) | 13 starter templates: PySide6 / pywebview / Tauri 2 / MyGo hosts, in Vue 3 / React 19 / Angular 22, plus pywebview-vanilla | `axon-gui init` uses the Python-host templates; Tauri / MyGo templates are cloned from the repo |
 
 ## How one call travels
 
@@ -179,15 +179,15 @@ side unchanged).
 
 | | Axon | Electron | Tauri | pywebview |
 | --- | --- | --- | --- | --- |
-| Backend | Python (PySide6 / pywebview host) or Rust (Tauri host) | Node | Rust | Python |
-| Ship another runtime | no (the host is Python or Rust; the WebView is Qt WebEngine or the system WebView) | yes | no (system WebView) | no |
-| Two-way calls | built in (host ↔ JS, same semantics on all three hosts) | roll your own IPC | commands/events | mostly one-way |
+| Backend | Python (PySide6 / pywebview host), Rust (Tauri host) or Go (MyGo host) | Node | Rust | Python |
+| Ship another runtime | no (the host is Python, Rust or Go; the WebView is Qt WebEngine or the system WebView) | yes | no (system WebView) | no |
+| Two-way calls | built in (host ↔ JS, same semantics on all four hosts) | roll your own IPC | commands/events | mostly one-way |
 | Cross-window calls | built in (`AxonCross`: web / broadcast / emit) | relay via the main process, DIY | `emit` broadcast available; direct cross-window calls DIY | not built in |
 | Transport | automatic batching, large-string gzip, `axon://` asset URLs, local Store reads | DIY | DIY | DIY |
 | Bundle size | depends on the host: PySide6 large (bundles Qt WebEngine); pywebview medium (system WebView + Python runtime); Tauri small (system WebView + Rust binary) | large | small | medium |
 
 Each host trades differently — see the [host capability matrix](/en/guide/hosts): PySide6 has the fullest
-capabilities, pywebview keeps Python with a system WebView, Tauri gives you a Rust host with the smallest bundle.
+capabilities, pywebview keeps Python with a system WebView, Tauri gives you a Rust host with the smallest bundle; MyGo gives you a Go host on the system WebView.
 If your logic is all JS, go straight to [Electron](https://www.electronjs.org/).
 
 ## When not to use it

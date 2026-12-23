@@ -4,7 +4,7 @@
 
 JS 里 `Axon.Xxx.名字` 不是普通属性访问，而是一次跨进程读取。所以**读要 `await`，写不用等**。
 
-宿主侧 Python（PySide6 / pywebview）和 Rust（Tauri）两档写法都在下面；网页侧三种宿主通用。
+宿主侧 Python（PySide6 / pywebview）和 Rust（Tauri）两档写法都在下面（Go 宿主见 [Go 控制器](/guide/controllers/go)）；网页侧四种宿主通用。
 
 ## 宿主侧：就是普通属性
 

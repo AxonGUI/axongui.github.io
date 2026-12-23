@@ -15,7 +15,7 @@ APIs — **write them separately, never mixed**:
 
 Window broadcast (`AxonCross.emit`) is also host → JS; see
 [cross-window interaction](/en/examples/multi-window). Host-side code has **Python** and **Rust**
-tabs; the web-side code is the same for all three hosts.
+tabs; the web-side code is the same for all four hosts.
 
 ## Direction 1: JS fires → host listens
 
