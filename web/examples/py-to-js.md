@@ -2,7 +2,7 @@
 
 <span class="channel-tag">宿主 → JS</span>
 
-反方向也一样简单：网页里注册一个普通对象，宿主侧用 `Axon("窗口名").对象名.方法名(...)`（Python）或 `axon_controller::js::call(...)`（Rust）调它。宿主侧代码分 Python / Rust 两档，网页侧三种宿主通用。
+反方向也一样简单：网页里注册一个普通对象，宿主侧用 `Axon("窗口名").对象名.方法名(...)`（Python）或 `axon_controller::js::call(...)`（Rust）调它。宿主侧代码分 Python / Rust 两档（Go 宿主见 [Go 控制器](/guide/controllers/go)），网页侧四种宿主通用。
 
 ## JS 侧：注册一个对象
 

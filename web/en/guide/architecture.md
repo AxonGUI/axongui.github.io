@@ -21,7 +21,7 @@ The left side is a web page (Vue, React, or plain hand-written HTML); the right 
 (Python or Rust). Both live inside the same host window. The two routes point in opposite directions:
 `AxonJSCall` goes from the page to the host, `AxonPYCall` goes from the host to the page. Both ride on the
 host transport — QWebChannel for PySide6, the system WebView bridge for pywebview, IPC for the Tauri host.
-Arguments and return values are JSON, and all three hosts expose the same message semantics (see the
+Arguments and return values are JSON, and all four hosts expose the same message semantics (see the
 [host capability matrix](/en/guide/hosts)).
 
 | Channel | Direction | Used for |

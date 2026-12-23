@@ -5,7 +5,7 @@
 A single `await Axon.Xxx.method(...)` in the page really calls the method with that name on the host,
 and the return value travels back to JS. Host-side code has **Python** and **Rust** tabs: Python
 covers both PySide6 and pywebview (they share the same `axon` Python API), Rust is for Tauri. Web-side
-code is the same on all three hosts.
+code is the same on all four hosts.
 
 ## Host side: write the method first
 

@@ -1,9 +1,10 @@
 # Host-side API (Python / Rust)
 
 The APIs for host-side controllers and for calling the frontend. The web-side `Axon.*` lives in
-[JavaScript API](/en/api/javascript). The semantic layer is identical across all three hosts; on the
-host side there are two languages — PySide6 and pywebview use Python (the same `axon` module), and the
-Tauri host uses Rust (`axon-controller` + `axon-tauri-host`).
+[JavaScript API](/en/api/javascript). The semantic layer is identical across all four hosts; on the
+host side there are three languages — PySide6 and pywebview use Python (the same `axon` module),
+the Tauri host uses Rust (`axon-controller` + `axon-tauri-host`), and the MyGo host uses Go (`sdk/go` +
+`hosts/go/mygo`, see [Go controllers](/en/guide/controllers/go)).
 
 <LangTabs>
 <template #python>

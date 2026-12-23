@@ -1,7 +1,7 @@
 # 宿主侧 API（Python / Rust）
 
 宿主侧写控制器、调前端用的 API。网页侧的 `Axon.*` 见 [网页侧 API](/api/javascript)。
-语义层在三套宿主上一致；宿主侧按语言分两种写法——PySide6 与 pywebview 都是 Python（同一套 `axon` 模块），
+语义层在四套宿主上一致；宿主侧按语言分两种写法——PySide6 与 pywebview 都是 Python（同一套 `axon` 模块），
 Tauri 宿主是 Rust（`axon-controller` + `axon-tauri-host`）。
 
 <LangTabs>

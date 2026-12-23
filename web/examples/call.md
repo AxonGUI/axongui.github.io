@@ -2,7 +2,7 @@
 
 <span class="channel-tag">JS → 宿主</span>
 
-网页里的一个 `await Axon.Xxx.方法名(...)`，会真的调用宿主侧同名的方法，返回值再回到 JS。宿主侧代码有 **Python** 和 **Rust** 两档：Python 档同时适用于 PySide6 与 pywebview（两者共用同一套 `axon` Python 接口），Rust 档用于 Tauri。网页侧代码三种宿主通用。
+网页里的一个 `await Axon.Xxx.方法名(...)`，会真的调用宿主侧同名的方法，返回值再回到 JS。宿主侧代码有 **Python** 和 **Rust** 两档（Go 宿主见 [Go 控制器](/guide/controllers/go)）：Python 档同时适用于 PySide6 与 pywebview（两者共用同一套 `axon` Python 接口），Rust 档用于 Tauri。网页侧代码四种宿主通用。
 
 ## 宿主侧：先写方法
 

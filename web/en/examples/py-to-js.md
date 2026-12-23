@@ -4,7 +4,7 @@
 
 The other direction is just as simple: register a plain object in the page, then call it from the host
 with `Axon("window name").objectName.method(...)` (Python) or `axon_controller::js::call(...)` (Rust).
-Host-side code comes in Python / Rust tabs; web-side code is the same on all three hosts.
+Host-side code comes in Python / Rust tabs (for Go hosts see [Go controllers](/en/guide/controllers/go)); web-side code is the same on all four hosts.
 
 ## JS side: register an object
 

@@ -31,7 +31,7 @@ const status = await AxonInit();
 
 With no host backend (a plain browser page, e.g. opening the Vite dev URL directly) it does not throw; it
 returns `{connected: false, ready: false, reason: "no-qt-transport"}`. The `reason` string is a historical
-name shared by all three hosts.
+name shared by all four hosts.
 
 ### Hover for types
 

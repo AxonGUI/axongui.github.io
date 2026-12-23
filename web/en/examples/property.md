@@ -6,7 +6,7 @@
 `await`, writes do not wait**.
 
 Host-side code comes in **Python** (PySide6 / pywebview) and **Rust** (Tauri) tabs below; web-side code
-is the same on all three hosts.
+is the same on all four hosts.
 
 ## Host side: just an attribute
 
