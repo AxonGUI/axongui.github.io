@@ -11,5 +11,5 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = ["wry"] }
 serde_json = "1"
-axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v7.0.0", package = "axon-tauri-host" }
-axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v7.0.0", package = "axon-controller" }
+axon-tauri-host = { git = "https://github.com/AxonGUI/Axon", tag = "v7.1.0", package = "axon-tauri-host" }
+axon-controller = { git = "https://github.com/AxonGUI/Axon", tag = "v7.1.0", package = "axon-controller" }
