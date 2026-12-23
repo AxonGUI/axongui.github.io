@@ -39,7 +39,7 @@ if (status.mode === "web") {
 }
 ```
 
-没有宿主后端（纯浏览器页面，例如直接打开 Vite 开发地址）时不抛错，返回 `{mode: "web", connected: false, ready: false, reason: "no-qt-transport"}`。`reason` 是历史字符串名，三宿主共用。
+没有宿主后端（纯浏览器页面，例如直接打开 Vite 开发地址）时不抛错，返回 `{mode: "web", connected: false, ready: false, reason: "no-qt-transport"}`。`reason` 是历史字符串名，所有宿主共用。
 
 | 字段 | 含义 |
 | --- | --- |
@@ -264,8 +264,27 @@ try {
 }
 ```
 
-全部从 `axon-gui` 导出。宿主侧 Python 有对称的 `AxonError / AxonTimeoutError / AxonNotConnectedError /
-AxonChannelLostError / JSRuntimeError`（见[宿主侧 API](/api/python#错误)）；Rust 侧失败是 `Result<T, InvokeError>` / `Result<T, String>`。`AxonTimeoutError` 同时继承内置 `TimeoutError`。
+全部从 `axon-gui` 导出。宿主侧的错误类型按语言见[宿主侧 API](/api/python#错误)：
+
+<LangTabs>
+<template #python>
+
+`AxonError / AxonTimeoutError / AxonNotConnectedError / AxonChannelLostError / JSRuntimeError`。
+
+</template>
+<template #rust>
+
+失败是 `Result<T, InvokeError>` / `Result<T, String>`。
+
+</template>
+<template #go>
+
+失败以 `error` 返回（JS 侧抛的错保留原文；超时是 `前端 X.Y 在 Nms 内没有回包`）。
+
+</template>
+</LangTabs>
+
+`AxonTimeoutError` 同时继承内置 `TimeoutError`。
 
 ## `AxonStore` —— 跨端键值
 
@@ -285,7 +304,7 @@ store.release();                               // 注销这个 store
 | 成员 | 说明 |
 | --- | --- |
 | `new AxonStore(id)` | 同名复用同一实例；会通知宿主侧创建对应 store |
-| `get(name)` | 读**值**（同步，与宿主侧 Python 的 `store.get` 同义） |
+| `get(name)` | 读**值**（同步，与宿主侧 `store.get` 同义） |
 | `prop(name)` | 取 `AxonStoreProperty` 对象（通过它读写） |
 | `set(name, value)` | 写并同步 |
 | `setFromPeer(name, value)` | 接收对端写入（框架内部用） |
@@ -325,7 +344,7 @@ await AxonCross.emitTo("charts", "theme:changed", "dark");  // 事件：一个�
 前端收到 `AxonRemoteError`，`message` 以 ``AxonWindowNotReadyError: 窗口 `charts` 还没有就绪（页面还没有完成 AxonInit）`` 开头，
 不等超时；`broadcast` 给未就绪窗口那一项 `{web, ok: false, error: "AxonWindowNotReadyError: …"}`，其它窗口照常；
 `emit` 跳过未就绪窗口，`{ count }` 不计它们。窗口不存在或已关闭时 `call` / `emitTo` 立即 reject
-（`AxonRemoteError`，`message` 以 ``AxonNotConnectedError: web `charts` not found`` 开头）。PySide6 / pywebview / Tauri 四个宿主一致。
+（`AxonRemoteError`，`message` 以 ``AxonNotConnectedError: web `charts` not found`` 开头）。四种宿主一致。
 
 ## 类型
 

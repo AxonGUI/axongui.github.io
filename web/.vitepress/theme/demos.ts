@@ -11,7 +11,7 @@ export interface Demo {
   title: string;
   /** 这个按钮点下去会发生什么（一句话） */
   hint: string;
-  /** 只在列出的宿主上可运行（qt / pywebview / tauri）；省略表示所有宿主都能跑 */
+  /** 只在列出的宿主上可运行（qt / pywebview / tauri / mygo）；省略表示所有宿主都能跑 */
   hosts?: string[];
   run: (lib: any) => Promise<string | void>;
 }

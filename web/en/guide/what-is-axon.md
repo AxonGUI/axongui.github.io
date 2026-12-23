@@ -2,18 +2,22 @@
 
 **Host code on the backend, web on the frontend.**
 
-Axon is a hybrid desktop framework: a host process owns the logic (Python or Rust), a web page owns the UI,
+Axon is a hybrid desktop framework: a host process owns the logic (Python, Rust or Go), a web page owns the UI,
 and the two can call each other — in code it looks like a local function call:
-
-::: code-group
 
 ```js [JS → host]
 const total = await Axon.Cart.total("CNY");
 ```
 
+<LangTabs>
+<template #python>
+
 ```python [host → JS (Python)]
 Axon("MainView").Chart.redraw([1, 2, 3])
 ```
+
+</template>
+<template #rust>
 
 ```rust [host → JS (Rust)]
 use axon_controller::js;
@@ -21,9 +25,17 @@ use axon_controller::js;
 js::call("MainView", "Chart.redraw", vec![serde_json::json!([1, 2, 3])], 5000)?;
 ```
 
-:::
+</template>
+<template #go>
 
-"Host" here means the process that owns the window and the logic: Python can open it with PySide6 or pywebview, Rust with Tauri 2 — and to the web page all three are the same API (differences are in the [host capability matrix](/en/guide/hosts)).
+```go [host → JS (Go)]
+_, err := axon.JSCall("Chart", "redraw", []any{[]int{1, 2, 3}}, 5*time.Second)
+```
+
+</template>
+</LangTabs>
+
+"Host" here means the process that owns the window and the logic; the host-side languages and frameworks are listed in the [host capability matrix](/en/guide/hosts), and to the web page they are the same API.
 
 No IPC protocol to hand-write, no JSON plumbing, no glue for "how do I put a frontend build inside a window".
 
@@ -54,8 +66,8 @@ default part of the framework:
   video — are served as `axon://` asset URLs that the browser reads directly, never through the channel or
   base64; Store reads hit a local cache and only writes send a message; window-state events are coalesced over
   60 ms.
-- **One page, four hosts.** The same page has the same semantics on PySide6, pywebview, Tauri 2 and MyGo; Python
-  controller code is shared between PySide6 and pywebview, while Rust and Go hosts use their own SDKs (only the few lines that open the window differ).
+- **One page, four hosts.** The same page has the same semantics on all four hosts; host-side code uses the SDK
+  for its language, and only the few lines that open the window differ.
   Host capability differences are declared in `Axon.caps` — see the [host capability matrix](/en/guide/hosts).
 - **Out-of-process controllers.** An existing Node / Go / C# / Rust service wrapped in an SDK is callable as
   `await Axon.Echo.add(1, 2)`; a crash only affects in-flight requests and the next call respawns it.
@@ -75,8 +87,8 @@ default part of the framework:
 For `await Axon.Cart.total("CNY")`:
 
 1. JS sends a `call` with a `call_id`;
-2. it crosses the host channel (PySide6's `QWebChannel`, pywebview's WebView bridge, or Tauri's IPC) into the host process, which finds the controller by name and the method by name;
-3. a plain method runs in a thread pool (for a Python host, `async def` runs on a dedicated asyncio loop);
+2. it enters the host process over the host channel, which finds the controller by name and the method by name;
+3. it is dispatched according to the host's execution model (see [Architecture](/en/guide/architecture));
 4. the return value (or the exception) comes back with the same `call_id`, resolving or rejecting the Promise.
 
 Details (threading, lazy properties, events, Store) are in [Architecture](/en/guide/architecture).
@@ -118,7 +130,7 @@ new QWebChannel(qt.webChannelTransport, (channel) => {
 
 ::: code-group
 
-```python [Axon]
+```python [Axon (Python)]
 from axon import AxonController
 
 @AxonController("Cart")
@@ -126,6 +138,13 @@ class Cart:
     def total(self, currency: str) -> float:
         return sum(price(row, currency) for row in rows)
 ```
+
+```go [Axon (Go)]
+type Cart struct{}
+
+func (c *Cart) Total(currency string) float64 {
+	return total(currency)
+}
 
 ```js [Electron]
 // main.js — register the channel
@@ -172,8 +191,7 @@ view.page().setWebChannel(channel)
 
 Electron / Tauri / pywebview / QWebChannel each require the name, parameters and bridge to be written on both
 sides. On the Axon page side it is one `await`, and on the host side only the business function itself
-(the Rust host is the same: an `#[axon]` method in an `#[axon_controller::controller]` impl, with the page
-side unchanged).
+(host-side controller syntax follows the language tab; the page side stays unchanged).
 
 ## How it compares to Electron / Tauri / pywebview
 
@@ -181,13 +199,13 @@ side unchanged).
 | --- | --- | --- | --- | --- |
 | Backend | Python (PySide6 / pywebview host), Rust (Tauri host) or Go (MyGo host) | Node | Rust | Python |
 | Ship another runtime | no (the host is Python, Rust or Go; the WebView is Qt WebEngine or the system WebView) | yes | no (system WebView) | no |
+| UI | any web page | any web page | any web page | any web page |
 | Two-way calls | built in (host ↔ JS, same semantics on all four hosts) | roll your own IPC | commands/events | mostly one-way |
 | Cross-window calls | built in (`AxonCross`: web / broadcast / emit) | relay via the main process, DIY | `emit` broadcast available; direct cross-window calls DIY | not built in |
 | Transport | automatic batching, large-string gzip, `axon://` asset URLs, local Store reads | DIY | DIY | DIY |
-| Bundle size | depends on the host: PySide6 large (bundles Qt WebEngine); pywebview medium (system WebView + Python runtime); Tauri small (system WebView + Rust binary) | large | small | medium |
+| Bundle size | depends on the host (see the [host capability matrix](/en/guide/hosts)) | large | small | medium |
 
-Each host trades differently — see the [host capability matrix](/en/guide/hosts): PySide6 has the fullest
-capabilities, pywebview keeps Python with a system WebView, Tauri gives you a Rust host with the smallest bundle; MyGo gives you a Go host on the system WebView.
+Hosts trade differently — see the [host capability matrix](/en/guide/hosts) and [choosing a host](/en/guide/quickstart#pick-a-host).
 If your logic is all JS, go straight to [Electron](https://www.electronjs.org/).
 
 ## When not to use it

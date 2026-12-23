@@ -4,7 +4,7 @@ layout: home
 hero:
   name: Axon
   text: 宿主 + Web
-  tagline: 一个窗口里同时跑宿主（Python / Rust）和网页：两边可以直接互相调用方法、读写属性、收发事件。
+  tagline: 一个窗口里同时跑宿主（Python / Rust / Go）和网页：两边可以直接互相调用方法、读写属性、收发事件。
   actions:
     - theme: brand
       text: 快速开始
@@ -20,7 +20,7 @@ features:
   - title: 前端不用学新框架
     details: Vue、React、Svelte 都行，甚至可以是一个手写 HTML 页面。能跑在浏览器里的，就能放进 Axon 窗口。
   - title: 两边听起来像本地调用
-    details: JS 里写 await Axon.Calc.add(2, 3)，宿主里写 Axon("MainView").DocsJS.mirror(x)，剩下的传输由框架负责。
+    details: JS 里写 await Axon.Calc.add(2, 3)，宿主里调网页注册的 DocsJS.mirror(x)，剩下的传输由框架负责。
   - title: 一份页面，两种形态
     details: 同一个页面放进 Axon 窗口就是桌面应用；直接用浏览器打开就是纯静态网页，不需要改代码。
 ---
@@ -29,14 +29,17 @@ features:
 
 写桌面程序，界面一直是麻烦事：Qt 控件画得慢、改得慢，想用网页技术又得自己搭一层通信。
 
-Axon 的做法是：**宿主（Python / Rust）负责逻辑和系统能力，网页负责界面**，中间由框架提供一条双向通道。
+Axon 的做法是：**宿主（Python、Rust 或 Go）负责逻辑和系统能力，网页负责界面**，中间由框架提供一条双向通道。
 
-- 网页要算东西 → `await Axon.Calc.add(2, 3)`，Python 的 `add` 被调用，返回值回到 JS。
-- 宿主要更新界面 → `Axon("MainView").DocsJS.render(data)`，网页里的 `render` 被调用。
+- 网页要算东西 → `await Axon.Calc.add(2, 3)`，宿主的 `add` 被调用，返回值回到 JS。
+- 宿主要更新界面 → 宿主侧调用网页里的 `DocsJS.render(data)`。
 
 ## 两个方向各写一行
 
-**JS 调用宿主** —— 宿主侧（这里以 Python 为例）定义一个普通方法：
+**JS 调用宿主** —— 宿主侧按语言页签定义一个普通方法：
+
+<LangTabs>
+<template #python>
 
 ```python [controller.py]
 from axon import AxonController
@@ -46,6 +49,35 @@ class Calc:
     def add(self, a: int, b: int) -> int:
         return a + b
 ```
+
+</template>
+<template #rust>
+
+```rust [controller.rs]
+use axon_controller as axon;
+
+struct Calc;
+
+#[axon::controller]
+impl Calc {
+    #[axon]
+    pub fn add(&self, a: i64, b: i64) -> i64 {
+        a + b
+    }
+}
+```
+
+</template>
+<template #go>
+
+```go [main.go]
+type Calc struct{}
+
+func (c *Calc) Add(a, b int) int { return a + b }
+```
+
+</template>
+</LangTabs>
 
 JS 侧直接调：
 
@@ -70,11 +102,33 @@ AxonController.register("DocsJS", {
 
 宿主侧调它：
 
+<LangTabs>
+<template #python>
+
 ```python [controller.py]
 from axon import Axon
 
 result = Axon("MainView").DocsJS.mirror({"hello": "world"}).result(5)
 ```
+
+</template>
+<template #rust>
+
+```rust [controller.rs]
+use axon_controller::js;
+
+js::call("DocsJS", "mirror", vec![serde_json::json!({"hello": "world"})], 5000)?;
+```
+
+</template>
+<template #go>
+
+```go [main.go]
+result, err := axon.JSCall("DocsJS", "mirror", []any{map[string]any{"hello": "world"}}, 5*time.Second)
+```
+
+</template>
+</LangTabs>
 
 ## 接下来读什么
 

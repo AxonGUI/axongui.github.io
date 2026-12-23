@@ -1,6 +1,6 @@
 # 跨窗口交互
 
-一个 Axon 应用可以同时开好几个窗口（Python 宿主每个窗口一个 `AxonGUI`，Tauri 每个窗口一个 label）。窗口之间也能互相调：
+一个 Axon 应用可以同时开好几个窗口（每个窗口在宿主里有一个名字）。窗口之间也能互相调：
 A 窗口的 JS 可以调 B 窗口的 JS，也可以一次打到所有窗口。
 
 ::: tip 一句话
@@ -13,7 +13,7 @@ A 窗口的 JS 可以调 B 窗口的 JS，也可以一次打到所有窗口。
 
 | 名字 | 出现位置 | 例子 |
 | --- | --- | --- |
-| 窗口名 | Python 宿主：`AxonGUI("charts", url)` 的第一个参数；Tauri：窗口 label | `"charts"` |
+| 窗口名 | 宿主创建窗口时指定的名字（开窗 API 的窗口名参数 / label） | `"charts"` |
 | 控制器名 | `AxonController.register("Series", {...})` 的 id | `"Series"` |
 
 ```javascript
@@ -27,7 +27,10 @@ await AxonCross.web("charts").Series.reload("600s");
 
 ## 三种用法
 
-| 想要的效果 | JS 侧 | Python 侧（PySide6 / pywebview） |
+<LangTabs>
+<template #python>
+
+| 想要的效果 | JS 侧 | Python 侧 |
 | --- | --- | --- |
 | 问一下有哪些窗口 | `AxonCross.windows()` | `AxonCross.windows()` |
 | 调指定窗口里的 JS 方法 | `AxonCross.web("charts").Series.reload()` | `AxonCross.call("charts", "Series", "reload")` |
@@ -35,7 +38,30 @@ await AxonCross.web("charts").Series.reload("600s");
 | 发事件给所有窗口 | `AxonCross.emit("theme:changed", "dark")` | `AxonCross.emit("theme:changed", "dark")` |
 | 发事件给一个窗口 | `AxonCross.emitTo("charts", "theme:changed", "dark")` | `AxonCross.emit_to("charts", "theme:changed", "dark")` |
 
-Tauri 的 Rust 控制器在宿主侧用 `axon_tauri_host::runtime`（`call_js` / `broadcast_js` / `emit` / `emit_to`，6.0.16 起）跨窗口调用；JS 侧用左列即可。
+</template>
+<template #rust>
+
+| 想要的效果 | JS 侧 | Rust 侧（`axon_tauri_host::runtime`） |
+| --- | --- | --- |
+| 问一下有哪些窗口 | `AxonCross.windows()` | `runtime::windows()` |
+| 调指定窗口里的 JS 方法 | `AxonCross.web("charts").Series.reload()` | `runtime::call_js("charts", "Series", "reload", vec![], 5_000)` |
+| 一次打到所有窗口 | `AxonCross.broadcast({...})` | `runtime::broadcast_js("Toasts", "show", vec![], Default::default(), &[], 5_000)` |
+| 发事件给所有窗口 | `AxonCross.emit("theme:changed", "dark")` | `runtime::emit("theme:changed", &[json!("dark")], &[])` |
+| 发事件给一个窗口 | `AxonCross.emitTo("charts", "theme:changed", "dark")` | `runtime::emit_to("charts", "theme:changed", &[json!("dark")], 5_000)` |
+
+</template>
+<template #go>
+
+| 想要的效果 | JS 侧 | Go 侧 |
+| --- | --- | --- |
+| 问一下有哪些窗口 | `AxonCross.windows()` | `host.Labels()` |
+| 调指定窗口里的 JS 方法 | `AxonCross.web("charts").Series.reload()` | 用 JS 侧 `AxonCross`（Go 宿主暂无宿主侧跨窗口调用 API） |
+| 一次打到所有窗口 | `AxonCross.broadcast({...})` | 用 JS 侧 `AxonCross.broadcast`（Go 宿主暂无宿主侧广播 API） |
+| 发事件给所有窗口 | `AxonCross.emit("theme:changed", "dark")` | 遍历 `host.Labels()` 调 `host.PushEventInbound(web, "theme:changed", "dark")` |
+| 发事件给一个窗口 | `AxonCross.emitTo("charts", "theme:changed", "dark")` | `host.PushEventInbound("charts", "theme:changed", "dark")` |
+
+</template>
+</LangTabs>
 
 <AppOnly>
 
@@ -101,10 +127,11 @@ await AxonCross.emit("demo:cross", "事件：来自 AxonDocs");
 
 假设 `main` 窗口想通知 `charts` 窗口重新拉数据。
 
-<LangTabs>
-<template #python>
+<HostTabs>
+<template #pyside6>
 
 ```python [main.py]
+from PySide6.QtWidgets import QApplication
 from axon.hosts.pyside6 import AxonGUI, AxonMagicGUI
 
 app = QApplication([])
@@ -113,10 +140,20 @@ main = AxonGUI("main", "http://127.0.0.1:5173/")
 charts = AxonGUI("charts", "http://127.0.0.1:5173/charts.html")   # [!code highlight]
 ```
 
-Python 档在 PySide6 与 pywebview 上通用；pywebview 上开窗用 `host.open_window("charts", url)`。
+</template>
+<template #pywebview>
+
+```python [main.py]
+from axon.hosts.pywebview import PyWebviewHost
+
+host = PyWebviewHost("http://127.0.0.1:5173/")
+host.open_window("main", "http://127.0.0.1:5173/")
+host.open_window("charts", "http://127.0.0.1:5173/charts.html")   # [!code highlight]
+host.run()
+```
 
 </template>
-<template #rust>
+<template #tauri>
 
 ```rust [src-tauri/src/main.rs]
 use axon_tauri_host::builder;
@@ -136,10 +173,32 @@ fn main() {
 }
 ```
 
-Tauri 的窗口由宿主创建（`webview_windows()` 里的 label 就是窗口名），JS 不能自行开窗；Rust 控制器可用 `axon_tauri_host::runtime::{call_js, broadcast_js, emit}` 跨窗口。
+</template>
+<template #mygo>
+
+```go [main.go]
+import (
+	axonmygo "github.com/AxonGUI/Axon/hosts/go/mygo"
+	"github.com/egoist/mygo"
+)
+
+host, err := axonmygo.New(axonmygo.WebRootFromEnv("../web/dist"), &Greeter{})
+if err != nil {
+	panic(err)
+}
+mygo.App.WhenReady(func() {
+	host.OpenWindow("main", mygo.WindowOptions{URL: "/", Title: "main", Width: 900, Height: 600})
+	host.OpenWindow("charts", mygo.WindowOptions{
+		URL: axonmygo.FrontendURL("charts.html"), Title: "charts", Width: 900, Height: 600,
+	})
+})
+if err := mygo.App.Run(); err != nil {
+	panic(err)
+}
+```
 
 </template>
-</LangTabs>
+</HostTabs>
 
 ```javascript [charts.html]
 // charts 窗口里：注册一个 JS 控制器，别人就能调它
@@ -213,6 +272,11 @@ for item in AxonCross.results(futures, timeout=5):
 Tauri 宿主没有 Rust 侧的跨窗口广播 API：用 JS 侧 `AxonCross.broadcast({ controller, func, args })`；或由 Rust 控制器用 `axon_controller::js::call("Toasts", "show", vec![...], 5000)` 调主窗口的 JS 控制器（`js::call` 的推送目标是 `main` 窗口）。
 
 </template>
+<template #go>
+
+Go 宿主暂无宿主侧跨窗口广播 API：用 JS 侧 `AxonCross.broadcast({ controller, func, args })`；或由 Go 控制器用 `axon.JSCall("Toasts", "show", []any{"配置已保存"}, 5*time.Second)` 调主窗口的 JS 控制器。
+
+</template>
 </LangTabs>
 
 ## 事件
@@ -249,7 +313,20 @@ class Shell:
 </template>
 <template #rust>
 
-Tauri 宿主暂不支持用户侧订阅 `AxonEvent.dispatchPYEvent`（Rust SDK 没有 `add_listener` 的对应 API）；需要 JS → 宿主事件时用 Python 宿主，或让 JS 直接调 Rust 控制器方法（`await Axon.Shell.on_exported("600s", 1280)`）。
+Tauri 宿主暂不支持用户侧订阅 `AxonEvent.dispatchPYEvent`（Rust SDK 没有 `add_listener` 的对应 API）；需要 JS → 宿主事件时改用其它语言页签的宿主，或让 JS 直接调 Rust 控制器方法（`await Axon.Shell.on_exported("600s", 1280)`）。
+
+</template>
+<template #go>
+
+```go [main.go]
+host, err := axonmygo.New(axonmygo.WebRootFromEnv("../web/dist"), &Shell{})
+if err != nil {
+	panic(err)
+}
+host.OnEvent("series:exported", func(args []any) {
+	fmt.Println("导出事件", args)
+})
+```
 
 </template>
 </LangTabs>
@@ -274,6 +351,16 @@ AxonCross.emit_to("charts", "series:reloaded", "600s")        # 只发给 charts
 Tauri 宿主没有 Rust 侧的 `AxonCross.emit` / `emit_to`（跨窗口事件）；用 JS 侧 `AxonCross.emit(...)`，或对主窗口 `axon_controller::js::call("AxonEvent", "dispatchEvent", vec![serde_json::json!({"type": "theme:changed", "args": ["dark"]})], 5000)`。
 
 </template>
+<template #go>
+
+```go [main.go]
+for _, web := range host.Labels() {
+	host.PushEventInbound(web, "theme:changed", "dark")          // 所有窗口
+}
+host.PushEventInbound("charts", "series:reloaded", "600s")       // 只发给 charts 窗口
+```
+
+</template>
 </LangTabs>
 
 ```javascript [charts.html]
@@ -285,7 +372,7 @@ AxonEvent.addListener("series:reloaded", (range) => loadSeries(range));
 ```
 
 ::: warning 记法
-`AxonCross.emit` / `emitTo` 的事件只到达 **JS 监听器**（JS 侧与 Python 宿主侧都能发）。
+`AxonCross.emit` / `emitTo` 的事件只到达 **JS 监听器**（JS 侧与宿主侧都能发）。
 反过来（JS → 宿主）用 `AxonEvent.dispatchPYEvent({ type, args })`，两边不要混着写。
 :::
 
@@ -309,7 +396,7 @@ async function pingCharts() {
 
 窗口一被宿主建出来就在表里，但这不代表它页面里的控制器已经注册好：页面完成 `AxonInit()` 并通知宿主之前，这个窗口处于**未就绪**状态。对未就绪窗口点名调用（`AxonCross.call` / `web()` / `emit_to`，或宿主侧 `call_js` 等）会**立即失败**并写明原因（``AxonWindowNotReadyError: 窗口 `charts` 还没有就绪（页面还没有完成 AxonInit）``），不会等到超时；`broadcast` 仍会打到其它已就绪窗口，未就绪的那一项返回 `{web: "charts", ok: false, error: "AxonWindowNotReadyError: …"}`；`emit` 跳过未就绪窗口、不计入 `count`。先等对方回一次话（例如轮询调一次它的方法）再正式调用。
 
-PySide6 / pywebview / Tauri 四个宿主是同一套行为；JS 侧收到的这些宿主错误都是 `AxonRemoteError`，`message` 以 `AxonWindowNotReadyError: …` 或 `AxonNotConnectedError: …` 开头。
+各宿主是同一套行为；JS 侧收到的这些宿主错误都是 `AxonRemoteError`，`message` 以 `AxonWindowNotReadyError: …` 或 `AxonNotConnectedError: …` 开头。
 
 窗口关闭时会自动从表里摘掉；对已经关掉的窗口发起调用会立刻失败，而不是一直挂着：
 
@@ -319,15 +406,15 @@ AxonNotConnectedError: web `charts` not found
 
 想在 JS 里开新窗口，让宿主帮你开：
 
-<LangTabs>
-<template #python>
+<HostTabs>
+<template #pyside6>
 
 ```python [controller.py]
 @AxonController("main")
 class Shell:
     def open_window(self, web_name: str, url: str) -> bool:
         from axon import AxonCross
-from axon.hosts.pyside6 import AxonGUI
+        from axon.hosts.pyside6 import AxonGUI
 
         if AxonCross.has(web_name):
             return False
@@ -337,19 +424,51 @@ from axon.hosts.pyside6 import AxonGUI
 ```
 
 </template>
-<template #rust>
+<template #pywebview>
 
-Tauri 的窗口只能由宿主创建：在 `.setup(|app| { … })` 里用 `tauri::WebviewWindowBuilder::new(app, name, url)`，或把 `AppHandle` 存进 Rust 控制器再调。JS 侧用 `AxonCross.windows()` 查当前窗口；Rust 控制器可用 `axon_tauri_host::runtime::{open_window, close_window, call_js}`（6.0.16 起）。
+```python [controller.py]
+@AxonController("main")
+class Shell:
+    def __init__(self, host) -> None:
+        self.host = host
+
+    def open_window(self, web_name: str, url: str) -> bool:
+        if self.host.has_window(web_name):
+            return False
+        self.host.open_window(web_name, url)
+        return True
+```
 
 </template>
-</LangTabs>
+<template #tauri>
+
+窗口只能由宿主创建：在 `.setup(|app| { … })` 里用 `tauri::WebviewWindowBuilder::new(app, name, url)`，或把 `AppHandle` 存进 Rust 控制器再调。JS 侧用 `AxonCross.windows()` 查当前窗口；Rust 控制器可用 `axon_tauri_host::runtime::{open_window, close_window, call_js}`。
+
+</template>
+<template #mygo>
+
+```go [main.go]
+func (s *Shell) Open_window(webName, url string) bool {
+	for _, web := range s.host.Labels() {
+		if web == webName {
+			return false
+		}
+	}
+	s.host.OpenWindow(webName, mygo.WindowOptions{URL: url, Title: webName, Width: 900, Height: 600})
+	return true
+}
+```
+
+Go 控制器持有 `host` 引用，调用 `host.OpenWindow` 开窗；`host.Labels()` 查当前窗口。
+
+</template>
+</HostTabs>
 
 ## 超时与错误
 
-- JS 侧的 `timeout` 单位是**毫秒**（和 `Axon` 一致）；Python 侧的 `timeout` 单位是**秒**（和 `.result(5)` 一致）。
-- 目标窗口里的异常会原样传回调用方：JS 侧是 rejected Promise（消息里带 Python 侧栈），
-  Python 侧是 Future 里的异常。
-- 广播里某个窗口超时/报错只影响它自己那条结果（`{web, ok:false, error}`）。
+- **超时单位看页签**：JS 侧的 `timeout` 单位是**毫秒**；宿主侧按对应语言 API 的单位传（页签示例里已标出）。
+- 目标窗口里的异常会原样传回调用方：JS 侧是 rejected Promise，宿主侧按语言以异常/`Err`/`error` 返回。
+- 广播里某个窗口超时/报错只影响它自己那条结果。
 
 ::: warning 别写成环
 A → B → A 这种「回头调」是可以的（不会互相卡死），但别写出不带出口的递归：

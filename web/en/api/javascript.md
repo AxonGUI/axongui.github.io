@@ -254,10 +254,27 @@ try {
 }
 ```
 
-All four are exported from `axon-gui`. The Python side has the mirror set (`AxonError / AxonTimeoutError /
-AxonNotConnectedError / AxonChannelLostError / JSRuntimeError` — see [host-side API](/en/api/python#errors));
-on the Rust side failures are `Result<T, InvokeError>` / `Result<T, String>`. `AxonTimeoutError` also extends
-the builtin `TimeoutError`.
+All are exported from `axon-gui`. For the host-side error types by language, see the [host-side API](/en/api/python#errors):
+
+<LangTabs>
+<template #python>
+
+`AxonError / AxonTimeoutError / AxonNotConnectedError / AxonChannelLostError / JSRuntimeError`.
+
+</template>
+<template #rust>
+
+Failures are `Result<T, InvokeError>` / `Result<T, String>`.
+
+</template>
+<template #go>
+
+Failures are returned as `error` (an error thrown on the JS side keeps its original text; a timeout reads `前端 X.Y 在 Nms 内没有回包`).
+
+</template>
+</LangTabs>
+
+`AxonTimeoutError` also extends the builtin `TimeoutError`.
 
 ## `AxonStore` — cross-process key/value
 
@@ -266,8 +283,10 @@ const store = new AxonStore("docs-store");     // same name, same store
 
 store.set("k", 1);                             // write, and push to the host
 store.get("k");                                // read the local cache (sync, already the value)
+store.get<number>("k");                        // typed read: the value is a number
+await store.get("k");                          // await works too (the value is not thenable; it resolves directly)
+store.prop("k").get();                         // use prop() when you need the property object
 store.prop("k").set(2);                        // same as store.set("k", 2)
-store.get<number>("k");                        // typed read
 
 store.release();                               // unregister this store
 ```
@@ -317,7 +336,7 @@ starts with ``AxonWindowNotReadyError: 窗口 `charts` 还没有就绪（页面�
 the timeout; `broadcast` returns `{web, ok: false, error: "AxonWindowNotReadyError: …"}` for that window while
 the ready windows succeed; `emit` skips not-ready windows and `{ count }` does not include them. Calling a
 window that does not exist or has closed rejects immediately (`AxonRemoteError`, `message` starting with
-``AxonNotConnectedError: web `charts` not found``). PySide6 / pywebview / Tauri behave the same.
+``AxonNotConnectedError: web `charts` not found``). All four hosts behave the same.
 
 ## Types
 

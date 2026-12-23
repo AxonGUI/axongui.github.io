@@ -1,13 +1,12 @@
-# 调用宿主方法（Python / Rust）
+# 调用宿主方法
 
 <span class="channel-tag">JS → 宿主</span>
 
-网页里的一个 `await Axon.Xxx.方法名(...)`，会真的调用宿主侧同名的方法，返回值再回到 JS。宿主侧代码有 **Python** 和 **Rust** 两档（Go 宿主见 [Go 控制器](/guide/controllers/go)）：Python 档同时适用于 PySide6 与 pywebview（两者共用同一套 `axon` Python 接口），Rust 档用于 Tauri。网页侧代码四种宿主通用。
+网页里的一个 `await Axon.Xxx.方法名(...)`，会真的调用宿主侧同名的方法，返回值再回到 JS。宿主侧按语言分页签（Python / Rust / Go），网页侧代码与宿主无关。
 
 ## 宿主侧：先写方法
 
-Python 档：方法就是普通方法，写在 `@AxonController` 装饰的类里，类名就是 JS 里用的控制器名。
-Rust 档：同一个方法写成 `#[axon_controller::controller] impl` 里的同步方法，并用 `#[axon]` 标注。
+按宿主侧语言选页签：方法名就是 JS 里用的方法名，控制器名默认取类名/结构体名。
 
 <LangTabs>
 <template #python>
@@ -85,11 +84,91 @@ impl DemoController {
 - 控制器名就是结构体名（`DemoController`）；单独的方法可以用 `#[axon(name = "…")]` 换名字。
 
 </template>
+<template #go>
+
+```go [main.go]
+package main
+
+import (
+	"fmt"
+	"time"
+
+	axonmygo "github.com/AxonGUI/Axon/hosts/go/mygo"
+	"github.com/egoist/mygo"
+)
+
+type DemoController struct{}
+
+func (d *DemoController) Add(a, b int) int { return a + b }
+
+func (d *DemoController) With_kwargs(a int, b int, label string) map[string]any {
+	return map[string]any{"sum": a + b, "label": label}
+}
+
+func (d *DemoController) Delayed(msg string, ms int) string {
+	time.Sleep(time.Duration(ms) * time.Millisecond)
+	return "async:" + msg
+}
+
+func (d *DemoController) Slow(ms int) string {
+	time.Sleep(time.Duration(ms) * time.Millisecond)
+	return fmt.Sprintf("阻塞了 %dms", ms)
+}
+
+func (d *DemoController) Fail(reason string) error {
+	return fmt.Errorf("Go 主动抛出的错误: %s", reason)
+}
+
+func main() {
+	host, err := axonmygo.New(axonmygo.WebRootFromEnv("../web/dist"), &DemoController{})
+	if err != nil {
+		panic(err)
+	}
+	if err := host.JSInstall(); err != nil {
+		panic(err)
+	}
+	mygo.App.WhenReady(func() {
+		host.OpenWindow(host.MainLabel(), mygo.WindowOptions{
+			Title:  "Axon MyGo",
+			URL:    axonmygo.DefaultPage(),
+			Width:  900,
+			Height: 600,
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		panic(err)
+	}
+}
+```
+
+- 每个调用在独立的 goroutine 里执行，不卡界面；Go 没有 `async def` 之分，`Delayed` 用 `time.Sleep` 演示。
+- 方法名首字母转小写（`With_kwargs` → `with_kwargs`）；字段可用 `axon:"名字"` 改属性名。
+- 返回 `error` 的方法会变成 JS 侧的 rejected promise。
+
+</template>
 </LangTabs>
 
 ::: warning 两个名字别搞混
-- **窗口名**：`@AxonController("MainView")` 的第一个参数，要和 `AxonGUI("MainView", ...)` 一致，决定这个控制器在哪个窗口里可用。不写则对所有窗口生效。
-- **控制器名**：默认等于类名（这里就是 `DemoController`），JS 侧 `Axon.DemoController.xxx` 用的就是它。想改名写 `@AxonController("MainView", id="calc")`，JS 侧就变成 `Axon.calc.xxx`。
+- **窗口名**：控制器在哪个窗口可用，由宿主注册/开窗时指定的名字决定。
+- **控制器名**：默认等于类名（这里就是 `DemoController`），JS 侧 `Axon.DemoController.xxx` 用的就是它。
+
+<LangTabs>
+<template #python>
+
+`@AxonController("MainView")` 的第一个参数是窗口名，要和 `AxonGUI("MainView", ...)` 一致；不写则对所有窗口生效。想改控制器名写 `@AxonController("MainView", id="calc")`，JS 侧就变成 `Axon.calc.xxx`。
+
+</template>
+<template #rust>
+
+`#[axon_controller::controller]` 的控制器名默认取结构体名；窗口由宿主创建，窗口名是 `WebviewWindow` 的 label。
+
+</template>
+<template #go>
+
+控制器名默认取结构体类型名；窗口名由 `OpenWindow(label, …)` 的 `label` 指定，控制器通过 `axonmygo.New(webRoot, controllers...)` 注册给宿主。
+
+</template>
+</LangTabs>
 :::
 
 ## JS 侧：三种写法
@@ -144,7 +223,7 @@ const text = await Axon.DemoController.delayed("hi", 300);   // "async:hi"
 
 ## 超时
 
-第三个参数是超时毫秒数。超时后 JS 侧立刻收到 `Timeout Error`，但 **Python 里那次调用仍在继续跑**，不会被打断。
+第三个参数是超时毫秒数。超时后 JS 侧立刻收到 `Timeout Error`，但**宿主侧那次调用仍在继续跑**，不会被打断。
 
 ```js twoslash [app.js]
 // @noErrors
@@ -152,7 +231,7 @@ import { Axon, AxonCall, AxonController, AxonCross, AxonEvent, AxonInit, AxonSto
 await AxonInit();
 const WEB = "MainView";
 // ---cut---
-// Python 要阻塞 1500ms，这里只等 300ms
+// 宿主方法要阻塞 1500ms，这里只等 300ms
 try {
   await Axon.DemoController.slow([1500], {}, 300);
 } catch (err) {
@@ -164,7 +243,7 @@ try {
 
 ## 宿主抛异常
 
-宿主侧的异常（Python 的 `raise`，或 Rust 的 `Err(InvokeError::typed(…))`）会变成 JS 的 rejected promise，`try/catch` 就能接住。
+宿主侧抛出的异常会变成 JS 的 rejected promise，`try/catch` 就能接住。
 
 ```js twoslash [app.js]
 // @noErrors
@@ -197,7 +276,7 @@ async function addTwo() {
 ## 要点
 
 - **一定要 `await`**：不 await 拿到的是 Promise，不是返回值。
-- **方法名就是宿主侧的方法名**（Python 里的 `def` 名，Rust 里 `#[axon]` 标注的方法名），控制器名是类名（或显式写的名字）。
+- **方法名就是宿主侧的方法名**（各语言页签里的方法名），控制器名默认是类名（或显式写的名字）。
 - **参数走 JSON**：能传数字、字符串、列表、字典；传不了文件句柄、类实例、lambda。
-- **同步方法别写太久**：Python 同步方法占的是线程池（默认 CPU+4 条），阻塞太久会挤掉别的调用；长任务用 `async def`。Rust 控制器方法都是同步的，每个调用一个宿主线程。
-- **超时不等于取消**：JS 那边报错了，Python 那边的活儿还在跑。
+- **别在宿主方法里阻塞太久**：每个调用占一个宿主工作线程或 goroutine；长任务请按宿主语言拆成异步/后台处理。
+- **超时不等于取消**：JS 那边报错了，宿主那边的活儿还在跑。

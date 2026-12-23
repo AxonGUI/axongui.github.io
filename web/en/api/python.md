@@ -1,4 +1,4 @@
-# Host-side API (Python / Rust)
+# Host-side API (Python / Rust / Go)
 
 The APIs for host-side controllers and for calling the frontend. The web-side `Axon.*` lives in
 [JavaScript API](/en/api/javascript). The semantic layer is identical across all four hosts; on the
@@ -483,6 +483,144 @@ The Rust host verifier lives in the framework repo at `hosts/rust/tauri` (`AXON_
 skips); the cross-language protocol conformance suite is described in
 [remote controllers](/en/guide/remote-controllers). Readings are in the
 [verifier readings](/en/notes/verified).
+
+</template>
+<template #go>
+
+The Go host (MyGo) uses two modules on the host side: `github.com/AxonGUI/Axon/sdk/go` (controller kernel and the bridge for calling the frontend) and `github.com/AxonGUI/Axon/hosts/go/mygo` (the MyGo host shell). Depend on them as Go modules, using the same tag as the framework:
+
+```go [go.mod]
+module example.com/myapp
+
+go 1.27.3
+
+require (
+	github.com/AxonGUI/Axon/hosts/go/mygo v0.1.0
+	github.com/AxonGUI/Axon/sdk/go v0.3.0
+	github.com/egoist/mygo v0.11.1
+)
+```
+
+## `New` — create the MyGo host
+
+```go [main.go]
+package main
+
+import (
+	axonmygo "github.com/AxonGUI/Axon/hosts/go/mygo"
+	"github.com/egoist/mygo"
+)
+
+type Greeter struct{}
+
+func (g *Greeter) Greet(name string) string {
+	return "Hello, " + name + "!"
+}
+
+func main() {
+	host, err := axonmygo.New(axonmygo.WebRootFromEnv("../web/dist"), &Greeter{})
+	if err != nil {
+		panic(err)
+	}
+	if err := host.JSInstall(); err != nil {
+		panic(err)
+	}
+	mygo.App.WhenReady(func() {
+		host.OpenWindow(host.MainLabel(), mygo.WindowOptions{
+			Title:  "Axon MyGo",
+			URL:    axonmygo.DefaultPage(),
+			Width:  900,
+			Height: 600,
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		panic(err)
+	}
+}
+```
+
+`axonmygo.New(webRoot, controllers...)` creates the host and registers controllers; `JSInstall()` installs the host → page call bridge; `OpenWindow` opens the window inside `WhenReady`; `mygo.App.Run()` starts the event loop. `webRoot` is the frontend build output directory. The `AXON_MAIN_LABEL` environment variable sets the main window name (default `main`), and `AXON_REMOTE` can attach out-of-process controllers.
+
+## Controllers — letting the page call Go
+
+```go
+type Echo struct {
+	Total float64 `axon:"total"`
+}
+
+func (e *Echo) Add(a, b float64) float64 { return a + b }
+func (e *Echo) Get_total() float64       { return e.Total }
+```
+
+| Convention | Go |
+| --- | --- |
+| Controller name | Struct type name (override with `axon.WithName("…")`) |
+| Methods | Exported methods, first letter lowercased (`Add` → `add`) |
+| Property read/write | Exported fields, first letter lowercased by default; rename with `axon:"total"`, hide with `axon:"-"` |
+| Arguments | Positional only; a call with `kwargs` fails explicitly; integers reject fractional values instead of truncating |
+| Return values | JSON-serializable values; if the last return value is `error`, a non-nil error rejects the JS promise |
+| Errors | A custom error type implementing `AxonType() string` sets the type name JS sees |
+| Execution | One goroutine per request, so the UI stays responsive; lock shared state yourself |
+
+Controller instances must be passed as pointers (`&Echo{}`); a field colliding with a method name makes `New` fail. `axon.Serve(&Echo{})` is the legacy stdio-only entry for out-of-process controllers.
+
+## Calling the frontend — `axon.JSCall` / `JSGet` / `JSSet`
+
+After the host calls `host.JSInstall()` at startup to install the reply bridge, Go controller code can call directly:
+
+```go
+import (
+	"time"
+
+	axon "github.com/AxonGUI/Axon/sdk/go"
+)
+
+mirrored, err := axon.JSCall("DocsJS", "mirror", []any{map[string]any{"a": 1}}, 5*time.Second)
+value, err := axon.JSGet("DocsJS", "value", 5*time.Second)
+_, err = axon.JSSet("DocsJS", "value", 99, 5*time.Second)
+```
+
+| Function | Meaning |
+| --- | --- |
+| `axon.JSCall(controller, prop, args, timeout)` | call a JS method, blocking until the reply or timeout (`timeout` is a `time.Duration`) |
+| `axon.JSCallWithKwargs(controller, prop, args, kwargs, timeout)` | call with keyword arguments |
+| `axon.JSGet(controller, prop, timeout)` | read a JS property |
+| `axon.JSSet(controller, prop, value, timeout)` | write a JS property |
+
+## Host-side services — events / Store / assets / windows
+
+```go
+// Events: listen for the page's AxonEvent.dispatchPYEvent, or push events to the page
+host.OnEvent("demo:pong", func(args []any) { fmt.Println(args) })
+host.PushEventInbound("MainView", "demo:event", "hello from go")
+host.QueueAxonEvent("demo:progress", map[string]any{"step": 1})
+
+// Store: shares the same table as the page's AxonStore
+host.StoreWrite("docs-store", "k", "v")
+v := host.StoreRead("docs-store", "k")
+
+// Assets: register bytes/file → URL
+url := axonmygo.FromBytes(data, "chart.png")
+axonmygo.ReleaseAsset(url)
+
+// Windows: list / state / control
+labels := host.Labels()
+state, err := host.WindowStateOf("main")
+err = host.WindowControl("main", "maximize")
+```
+
+| Member | Meaning |
+| --- | --- |
+| `host.OnEvent(event, listener)` | listen for events from the page; the listener runs on the goroutine that fired the event |
+| `host.PushEventInbound(web, event, args...)` / `host.QueueAxonEvent(event, args...)` | push an event to one window / queue it after the current reply |
+| `host.StoreRead(id, key)` / `host.StoreWrite(id, key, value)` | read/write the table shared with the page's `AxonStore`; writes push `setFromPeer` |
+| `axonmygo.FromBytes(data, name)` / `FromFile(path)` / `ReleaseAsset(url)` / `AssetCount()` | register and release assets, returning a URL (`http://axon.localhost/asset/…` on Windows) |
+| `host.Labels()` / `WindowStateOf(label)` / `WindowControl(label, op)` / `Screens()` | window table / window state / window control / screen list |
+| `host.Command(web, op, arg)` | internal query/control entry used by the verifier and test pages |
+
+## Self-check
+
+The MyGo verifier lives in the framework repo at `hosts/go/mygo` (53 cases, zero skips); for the cross-language protocol conformance suite see [remote controllers](/en/guide/remote-controllers). Readings are in the [verifier readings](/en/notes/verified).
 
 </template>
 </LangTabs>

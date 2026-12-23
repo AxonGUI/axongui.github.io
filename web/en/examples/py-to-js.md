@@ -2,9 +2,7 @@
 
 <span class="channel-tag">host → JS</span>
 
-The other direction is just as simple: register a plain object in the page, then call it from the host
-with `Axon("window name").objectName.method(...)` (Python) or `axon_controller::js::call(...)` (Rust).
-Host-side code comes in Python / Rust tabs (for Go hosts see [Go controllers](/en/guide/controllers/go)); web-side code is the same on all four hosts.
+The other direction is just as simple: register a plain object in the page, then call it from the host with the SDK for its language. Host-side code is split into language tabs (Python / Rust / Go); the web-side code is the same on every host.
 
 ## JS side: register an object
 
@@ -41,7 +39,7 @@ AxonController.register("DocsJS", {
 ```python [controller.py]
 from axon import Axon
 
-# MainView in Axon("MainView") is the window name; it must match AxonGUI("MainView", ...)
+# MainView in Axon("MainView") is the window name; it must match the host's window name
 js = Axon("MainView").DocsJS
 
 # call and wait for the result (seconds); on timeout it raises instead of hanging forever
@@ -81,6 +79,31 @@ with `InvokeError::typed("JSRuntimeError", …)` to relay it to JS). Use
 `js::call_with_kwargs(controller_id, prop, args, kwargs, timeout_ms)` for keyword arguments.
 
 </template>
+<template #go>
+
+```go [main.go]
+import (
+	"time"
+
+	axon "github.com/AxonGUI/Axon/sdk/go"
+)
+
+// Call and wait for the result (a time.Duration); on timeout it returns an error instead of hanging forever
+result, err := axon.JSCall("DocsJS", "mirror", []any{map[string]any{"hello": "from go"}}, 5*time.Second)
+if err != nil {
+	return err
+}
+echoed, err := axon.JSCall("DocsJS", "sleepEcho", []any{"hi", 200}, 5*time.Second)
+if err != nil {
+	return err
+}
+_ = result
+_ = echoed
+```
+
+In the Go host each request runs on its own goroutine; `JSCall` blocks the current goroutine until the reply or timeout. `JSCallWithKwargs(controller, prop, args, kwargs, timeout)` is the keyword-argument form; these calls require `host.JSInstall()` to have run at host startup.
+
+</template>
 </LangTabs>
 
 <LiveDemo id="pyToJs" />
@@ -109,6 +132,16 @@ js::set("DocsJS", "value", json!(99), 5000)
 ```
 
 </template>
+<template #go>
+
+```go [main.go]
+value, err := axon.JSGet("DocsJS", "value", 5*time.Second)   // read
+_, err = axon.JSSet("DocsJS", "value", 99, 5*time.Second)   // write
+_ = value
+_ = err
+```
+
+</template>
 </LangTabs>
 
 <LiveDemo id="pyToJsProperty" />
@@ -132,10 +165,8 @@ AxonController.register("DocsJS", DocsJS);
 
 ## Key points
 
-- **`.result(timeout)` or `await`**: without collecting the result the JS return value is dropped and you
-  never see the error either.
-- **The window name must match**: `Axon("MainView")` must equal `AxonGUI("MainView", ...)`, otherwise you
-  get `web 'MainView' not found`.
-- **Errors thrown in JS arrive as `JSRuntimeError`** in Python, so `try/except` works (in Rust `js::call` returns `Err(String)`).
+- **Collect the result**: use the form shown in your language tab; without collecting it the JS return value is dropped and you never see the error either.
+- **The window name must match**: the target window name must equal the name used when the host opened the window, otherwise you get `web 'MainView' not found`.
+- **Errors thrown in JS arrive on the host side** as an exception / `Err` / `error`, depending on the language.
 - **Host → JS only works while the window is alive**; calling before the page finishes loading fails.
   If you need to wait, use the `loadFinished` event — see [Events](/en/examples/event).

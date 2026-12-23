@@ -8,13 +8,9 @@
 `AxonMagicGUI` 解决的就是这件事：把一段函数送回 Qt 主线程执行，结果用 `Future` 拿回来。
 想在哪调就在哪调 —— 线程池里、事件循环里、定时器里都行。
 
-**只有 PySide6 宿主有 `AxonMagicGUI`**（它依赖 Qt 的 `QApplication` 事件循环）；pywebview 宿主没有对应能力，
-Tauri 宿主的宿主侧是 Rust、也没有 Qt 主线程。两个宿主的说明见下面「宿主侧」的 Rust / 备注。
+**本页只适用于 PySide6 宿主**：`AxonMagicGUI` 依赖 Qt 的 `QApplication` 事件循环，其它宿主没有 Qt 主线程，也不需要这个能力。
 
 ## 宿主侧
-
-<LangTabs>
-<template #python>
 
 ```python [controller.py]
 from PySide6.QtCore import QThread
@@ -37,16 +33,7 @@ class DemoController:
         return AxonMagicGUI.run(on_main).result(5)
 ```
 
-Python 档只在 **PySide6** 宿主有效；pywebview 宿主没有 `AxonMagicGUI`（`AxonMagicGUI()` 需要 `QApplication`）。
 
-</template>
-<template #rust>
-
-Tauri 的宿主侧是 Rust，没有 Qt 主线程，也没有 `AxonMagicGUI` 的对应 API。Rust 控制器里的阻塞工作不会卡住
-Tauri 的 UI 线程；要操作窗口用 JS 侧的 `Axon.window()`，或者在 `src-tauri` 里用 Tauri 自己的窗口 API。
-
-</template>
-</LangTabs>
 
 ## 网页侧
 
@@ -61,7 +48,7 @@ const onMainThread = await Axon.DemoController.ask();
 
 <LiveDemo id="magicgui" />
 
-这个「▶ 回到 Qt 主线程执行」按钮只在 PySide6 宿主里出现：`AxonMagicGUI` 是 Qt 专属能力，pywebview 与 Tauri 客户端不显示它。
+这个「▶ 回到 Qt 主线程执行」按钮只在 PySide6 宿主里出现。
 
 
 ::: warning 先初始化

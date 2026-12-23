@@ -20,10 +20,10 @@ export interface LogEntry {
 
 export const connected = ref(false);
 /**
- * 当前连上的宿主类型：qt（PySide6）/ pywebview / tauri；纯网页（没有宿主）时是 web。
+ * 当前连上的宿主类型：qt（PySide6）/ pywebview / tauri / mygo；纯网页（没有宿主）时是 web。
  * 由传输层的名字判定 —— 宿主专属的示例（如魔法窗口）据此决定是否显示运行按钮。
  */
-export type HostKind = "qt" | "pywebview" | "tauri" | "web";
+export type HostKind = "qt" | "pywebview" | "tauri" | "mygo" | "web";
 export const hostKind = ref<HostKind>("web");
 export const initializing = ref(true);
 export const statusDetail = ref(stringsFor(currentLang()).probing);
@@ -110,19 +110,25 @@ export async function getAxonLib(): Promise<any> {
 }
 
 /**
- * Tauri 宿主：等注入的 `window.__TAURI__` 与宿主环境（`window.__axonHostEnv`）就绪，
- * 再把传输层切到 TauriTransport，然后才 init。纯浏览器直接跳过。
+ * 原生宿主：等注入的桥（Tauri 的 `window.__TAURI__` / MyGo 的 `window.mygo`）
+ * 与宿主环境（`window.__axonHostEnv`）就绪，再把传输层切到对应实现，然后才 init。
+ * 纯浏览器直接跳过。
  */
-async function bootstrapTauriTransport(lib: any): Promise<void> {
+async function bootstrapHostTransport(lib: any): Promise<void> {
   const w = globalThis as any;
-  if (!w.__TAURI__ && !w.__axonHostEnv) return;
+  if (!w.__TAURI__ && !w.mygo && !w.__axonHostEnv) return;
   const deadline = Date.now() + 15000;
   while (Date.now() < deadline) {
-    if (w.__TAURI__?.core?.invoke && w.__axonHostEnv) break;
+    const tauriReady = w.__TAURI__?.core?.invoke && w.__axonHostEnv;
+    const mygoReady = typeof w.mygo?.call === "function" && w.__axonHostEnv;
+    if (tauriReady || mygoReady) break;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
-  if (!w.__TAURI__?.core?.invoke) return;
-  lib.setTransport(new lib.TauriTransport());
+  if (w.__TAURI__?.core?.invoke && w.__axonHostEnv) {
+    lib.setTransport(new lib.TauriTransport());
+  } else if (typeof w.mygo?.call === "function" && w.__axonHostEnv) {
+    lib.setTransport(new lib.MyGoTransport());
+  }
 }
 
 /** 初始化（幂等）。返回是否处于「已连上宿主」模式。 */
@@ -131,7 +137,7 @@ export function ensureAxon(): Promise<boolean> {
   initPromise = (async () => {
     try {
       const lib = await getAxonLib();
-      await bootstrapTauriTransport(lib);
+      await bootstrapHostTransport(lib);
       const status = await lib.AxonInit();
       // 本站消费的是 npm 上已发布的 axon-gui：1.4.1 起才有 mode，
       // 所以部署窗口期里要能容忍旧包（退回 ready 判断）。
@@ -141,7 +147,9 @@ export function ensureAxon(): Promise<boolean> {
       hostKind.value =
         transportName === "qwebchannel"
           ? "qt"
-          : transportName === "pywebview" || transportName === "tauri"
+          : transportName === "pywebview" ||
+              transportName === "tauri" ||
+              transportName === "mygo"
             ? transportName
             : "web";
       const strings = stringsFor(currentLang());

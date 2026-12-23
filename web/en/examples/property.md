@@ -5,8 +5,7 @@
 `Axon.Xxx.name` in JS is not a plain property access — it is a cross-process read. So **reads need
 `await`, writes do not wait**.
 
-Host-side code comes in **Python** (PySide6 / pywebview) and **Rust** (Tauri) tabs below; web-side code
-is the same on all four hosts.
+Host-side code is split into language tabs (Python / Rust / Go); the web-side code is the same on every host.
 
 ## Host side: just an attribute
 
@@ -55,6 +54,21 @@ impl DemoController {
 Rust has no automatic attributes: reads go through a method marked `#[axon(get = "counter")]`, writes
 through `#[axon(set = "counter")]` taking one parameter. The attribute name is the string in `get` /
 `set`.
+
+</template>
+<template #go>
+
+```go [main.go]
+type DemoController struct {
+	Counter int `axon:"counter"`
+}
+
+func (d *DemoController) Get_counter() int {
+	return d.Counter
+}
+```
+
+Exported Go fields become properties automatically (the first letter is lowercased by default; use `axon:"counter"` to name it explicitly); a method returning `error` rejects the promise on the JS side.
 
 </template>
 </LangTabs>
@@ -123,8 +137,7 @@ async function bump() {
 
 ## Key points
 
-- **The attribute must exist**: reading a name the host does not have fails (no such Python attribute, or no `get = "…"` method in Rust).
+- **The attribute must exist**: reading a name the host does not have fails (no such Python attribute, no `get = "…"` method in Rust, or no such exported field in Go).
 - **JSON types only**: numbers, strings, booleans, `None` / `null`, arrays, objects.
-- **Do not do heavy work in attributes**: `@property` runs on a worker thread; slow logic belongs in a
-  method (ideally `async` in Python; short synchronous methods in Rust).
+- **Do not do heavy work in attributes**: attribute reads run on a host worker thread; slow logic belongs in a method.
 - Attributes are for state; when you need parameters or a structured return, a method is clearer.

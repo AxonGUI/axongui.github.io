@@ -4,7 +4,7 @@
 
 JS 里 `Axon.Xxx.名字` 不是普通属性访问，而是一次跨进程读取。所以**读要 `await`，写不用等**。
 
-宿主侧 Python（PySide6 / pywebview）和 Rust（Tauri）两档写法都在下面（Go 宿主见 [Go 控制器](/guide/controllers/go)）；网页侧四种宿主通用。
+宿主侧按语言分页签（Python / Rust / Go），网页侧代码与宿主无关。
 
 ## 宿主侧：就是普通属性
 
@@ -53,6 +53,21 @@ impl DemoController {
 Rust 没有「自动属性」：读走 `#[axon(get = "counter")]`、写走 `#[axon(set = "counter")]` 标注的方法（setter 接一个参数）。属性名就是 `get` / `set` 里的字符串。
 
 </template>
+<template #go>
+
+```go [main.go]
+type DemoController struct {
+	Counter int `axon:"counter"`
+}
+
+func (d *DemoController) Get_counter() int {
+	return d.Counter
+}
+```
+
+Go 的导出字段自动成为属性（默认名字首字母转小写，可用 `axon:"counter"` 显式命名）；方法返回 `error` 时 JS 侧收到 rejected promise。
+
+</template>
 </LangTabs>
 
 ## JS 侧：读要 await，写直接赋值
@@ -80,7 +95,7 @@ const after = await Axon.DemoController.get_counter();   // 42   // [!code highl
 
 ## 为什么读取是异步的
 
-`Axon.DemoController.counter` 在 JS 侧拿到的是一个「未来会有值」的对象：框架要先把请求发给 Python、等它把当前值传回来。
+`Axon.DemoController.counter` 在 JS 侧拿到的是一个「未来会有值」的对象：框架要先把请求发给宿主、等它把当前值传回来。
 
 - 直接 `console.log(Axon.DemoController.counter)` 只会看到一个对象，看不到值；
 - `await Axon.DemoController.counter` 才拿到真正的数字。
@@ -116,7 +131,7 @@ async function bump() {
 
 ## 要点
 
-- **属性名必须存在**：宿主里没有这个名字（Python 没有这个属性，Rust 没有 `get = "…"` 标注），读取会失败。
+- **属性名必须存在**：宿主里没有这个属性/字段，读取会失败。
 - **只走 JSON 类型**：数字、字符串、布尔、`None` / `null`、数组、字典。
-- **不要在属性里做重活**：`@property` 会在工作线程里被调用，慢逻辑请用方法（Python 用 `async def`，Rust 放线程池外的短同步方法）。
+- **不要在属性里做重活**：属性读取在宿主工作线程里执行，慢逻辑请用方法。
 - 属性适合放「状态」；需要参数、需要返回结构体时，还是写方法更清楚。

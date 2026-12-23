@@ -1,18 +1,14 @@
-# Calling host methods (Python / Rust)
+# Calling host methods
 
 <span class="channel-tag">JS → host</span>
 
 A single `await Axon.Xxx.method(...)` in the page really calls the method with that name on the host,
-and the return value travels back to JS. Host-side code has **Python** and **Rust** tabs: Python
-covers both PySide6 and pywebview (they share the same `axon` Python API), Rust is for Tauri. Web-side
-code is the same on all four hosts.
+and the return value travels back to JS. Host-side code is split into language tabs (Python / Rust / Go);
+the web-side code is the same on every host.
 
 ## Host side: write the method first
 
-Python tab: a method is just an ordinary method on a class decorated with `@AxonController`; the class
-name is the controller name used from JS.
-Rust tab: the same method is a synchronous method in an `#[axon_controller::controller] impl` block,
-marked `#[axon]`.
+Pick the tab for your host language: the method name is the name used from JS, and the controller name defaults to the class or struct name.
 
 <LangTabs>
 <template #python>
@@ -96,15 +92,91 @@ impl DemoController {
   `#[axon(name = "…")]`.
 
 </template>
+<template #go>
+
+```go [main.go]
+package main
+
+import (
+	"fmt"
+	"time"
+
+	axonmygo "github.com/AxonGUI/Axon/hosts/go/mygo"
+	"github.com/egoist/mygo"
+)
+
+type DemoController struct{}
+
+func (d *DemoController) Add(a, b int) int { return a + b }
+
+func (d *DemoController) With_kwargs(a int, b int, label string) map[string]any {
+	return map[string]any{"sum": a + b, "label": label}
+}
+
+func (d *DemoController) Delayed(msg string, ms int) string {
+	time.Sleep(time.Duration(ms) * time.Millisecond)
+	return "async:" + msg
+}
+
+func (d *DemoController) Slow(ms int) string {
+	time.Sleep(time.Duration(ms) * time.Millisecond)
+	return fmt.Sprintf("blocked for %dms", ms)
+}
+
+func (d *DemoController) Fail(reason string) error {
+	return fmt.Errorf("raised in Go: %s", reason)
+}
+
+func main() {
+	host, err := axonmygo.New(axonmygo.WebRootFromEnv("../web/dist"), &DemoController{})
+	if err != nil {
+		panic(err)
+	}
+	if err := host.JSInstall(); err != nil {
+		panic(err)
+	}
+	mygo.App.WhenReady(func() {
+		host.OpenWindow(host.MainLabel(), mygo.WindowOptions{
+			Title:  "Axon MyGo",
+			URL:    axonmygo.DefaultPage(),
+			Width:  900,
+			Height: 600,
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		panic(err)
+	}
+}
+```
+
+- Each call runs in its own goroutine and does not block the UI; Go has no `async def` split — `Delayed` uses `time.Sleep` to demonstrate a blocking call.
+- Method names lowercase the first letter (`With_kwargs` → `with_kwargs`); rename a property with `axon:"name"`.
+- A method returning `error` becomes a rejected promise on the JS side.
+
+</template>
 </LangTabs>
 
 ::: warning Two names that are easy to confuse
-- **Window name**: the first argument of `@AxonController("MainView")`. It must match
-  `AxonGUI("MainView", ...)` and decides which window can reach this controller. Omit it to make the
-  controller available to every window.
-- **Controller name**: defaults to the class name (here `DemoController`), which is what
-  `Axon.DemoController.xxx` refers to. To rename it, write `@AxonController("MainView", id="calc")` and
-  use `Axon.calc.xxx` from JS.
+- **Window name**: the window this controller is available in, determined by the name given when the host registers or opens the window.
+- **Controller name**: defaults to the class / struct name (here `DemoController`), which is what `Axon.DemoController.xxx` refers to.
+
+<LangTabs>
+<template #python>
+
+The first argument of `@AxonController("MainView")` is the window name and must match `AxonGUI("MainView", ...)`; omit it to make the controller available to every window. To rename it, write `@AxonController("MainView", id="calc")` and use `Axon.calc.xxx` from JS.
+
+</template>
+<template #rust>
+
+The controller name of `#[axon_controller::controller]` defaults to the struct name; the host creates windows, and the window name is the `WebviewWindow` label.
+
+</template>
+<template #go>
+
+The controller name defaults to the struct type name; the window name is the `label` passed to `OpenWindow(label, …)`, and controllers are registered with the host through `axonmygo.New(webRoot, controllers...)`.
+
+</template>
+</LangTabs>
 :::
 
 ## JS side: three ways to call
@@ -182,8 +254,7 @@ try {
 
 ## The host raising an exception
 
-An exception on the host side (Python `raise`, or Rust `Err(InvokeError::typed(…))`) becomes a rejected
-promise on the JS side, so `try/catch` receives it.
+An exception on the host side (a language error such as Python `raise`, Rust `Err(InvokeError::typed(…))` or Go `error`) becomes a rejected promise on the JS side, so `try/catch` receives it.
 
 ```js twoslash [app.js]
 // @noErrors
@@ -216,12 +287,8 @@ async function addTwo() {
 ## Key points
 
 - **Always `await`**: without it you get a Promise, not the return value.
-- **The method name is the host method name** (the Python `def` name, or the method marked `#[axon]`
-  in Rust); the controller name is the class / struct name (or the explicit `id=` given to the
-  decorator).
+- **The method name is the host method name** (the method name in your language tab); the controller name is the class / struct name (or the explicit name you gave it).
 - **Arguments travel as JSON**: numbers, strings, lists and dicts are fine; file handles, class
   instances and lambdas are not.
-- **Keep synchronous methods short**: Python synchronous methods occupy the worker pool (CPU+4
-  threads); long tasks belong in `async def`. Rust controller methods are all synchronous; each call
-  gets a host worker thread.
-- **A timeout is not a cancellation**: JS gives up, Python keeps working.
+- **Do not block a host method for long**: each call occupies a host worker thread or goroutine; split long tasks into async/background work for your host language.
+- **A timeout is not a cancellation**: JS gives up, the host keeps working.
