@@ -1,3 +1,11 @@
+## Type generation only covers Python (7.1.0 and earlier)
+
+**Symptom**: Rust controllers in a Tauri project or Go controllers in a MyGo project get no completions in the front end; `axon-gui types` does not generate `src-tauri/src/axon_generated.rs` / `host/axon_generated.go`, and front-end controllers registered with `AxonController.register` have no typed Rust/Go client; or Rust fails with `file not found for module axon_generated` after generation.
+
+**Cause**: before 7.1.0 `axon-gui types` only scanned Python controllers, and JS→Rust / JS→Go clients did not exist; the Rust module file is named `axon_generated.rs` and needs `mod axon_generated;` in `main.rs`.
+
+**Fix**: upgrade to `axon-gui>=7.1.0` (npm `^3.1.0`; Rust dependency tag `v7.1.0`). `axon-gui types` auto-detects `controller/`, `src-tauri/src`, `host/` and front-end sources, or use `--only auto|ts|py|rust|go|both|all`; add `mod axon_generated;` to the Tauri `src-tauri/src/main.rs`; templates ship `npm run types` / `npm run types:check`.
+
 ## Python distribution layout and Qt entry migration (6.0.20 and earlier)
 
 **Symptom**: instructions copied from 6.x (`from axon import AxonGUI` / `AxonMagicGUI` / `AxonGUIOptions`) raise `AttributeError: ... removed from the top level` on 7.0; scripts that still point at `core-py/...` fail; the Python runtime distribution root is gone.
