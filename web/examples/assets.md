@@ -30,7 +30,7 @@ class Report:
         return AxonAsset.release(url)                # 用完释放，不释放也能用到进程结束
 ```
 
-Python 档在 PySide6 与 pywebview 上通用。
+Python 宿主通用。
 
 | 函数 | 说明 |
 | --- | --- |
@@ -74,27 +74,45 @@ impl Report {
 | `assets::from_file(path: PathBuf) -> String` | 本地文件 → URL（请求时才读） |
 | `assets::release(&url) -> bool` / `assets::count() -> usize` | 释放 / 当前数量 |
 
-Tauri 的资产表没有 TTL 与总量预算（Python 侧有）；要省内存就自己 `release`。
+Tauri 的资产表没有 TTL 与总量预算；要省内存就自己 `release`。
+
+</template>
+<template #go>
+
+```go [main.go]
+import axonmygo "github.com/AxonGUI/Axon/hosts/go/mygo"
+
+func (r *Report) Chart_url() string {
+	png := buildChartPNG()                       // 你自己的 bytes
+	return axonmygo.FromBytes(png, "chart.png")  // → axon://asset/<token>/chart.png
+}
+
+func (r *Report) Export_url() string {
+	return axonmygo.FromFile("/tmp/report.pdf")  // 文件不进内存
+}
+
+func (r *Report) Drop(url string) bool {
+	return axonmygo.ReleaseAsset(url)            // 用完释放，不释放也能用到进程结束
+}
+```
+
+| 函数 | 说明 |
+| --- | --- |
+| `axonmygo.FromBytes(data []byte, name string) string` | 一段字节 → URL；MIME 按文件名猜 |
+| `axonmygo.FromFile(path string) string` | 本地文件 → URL（**不读进内存**，请求时才打开） |
+| `axonmygo.ReleaseAsset(url string) bool` / `AssetCount() int` | 释放 / 当前数量 |
+
+Go 宿主没有 TTL 与总量预算；要省内存就自己 `ReleaseAsset`。
 
 </template>
 </LangTabs>
 
 URL 形如 `axon://asset/<token>/<文件名>`：token 决定内容，文件名只影响 `Content-Type` 和下载时的默认名。
 
-<LangTabs>
-<template #python>
+<LiveDemo id="asset" />
 
-`<LiveDemo id="asset" />
+Python 宿主生成 2 MB 二进制登记成 URL，前端 `fetch` 回来：上面这条消息流里能看到 URL、字节数和耗时——数据没有经过通道。
 
-Python 生成 2 MB 二进制登记成 URL，前端 `fetch` 回来：上面这条消息流里能看到 URL、字节数和耗时——数据没有经过通道。
-
-</template>
-<template #rust>
-
-Tauri 侧 `assets::from_bytes` 登记 2 MB 二进制后，页面用同样的 `fetch` 取回；`Range` 由 Tauri 协议处理（见下）。
-
-</template>
-</LangTabs>
 
 ## JS 侧
 
@@ -138,31 +156,61 @@ a.click();
 
 :::
 
-`<LiveDemo id="asset" />
-
-Python 生成 2 MB 二进制登记成 URL，前端 `fetch` 回来：上面这条消息流里能看到 URL、字节数和耗时——数据没有经过通道。
-
 ## 要注意的
 
 ::: info 什么时候释放
-Python 档（PySide6 / pywebview）不用管，默认自动回收：**空闲 10 分钟**没被取用的资产会清掉；字节总量超过
-**256 MB** 时按「最久未用」淘汰（`from_file()` 的资产不占内存，只留一个路径）。要调：
+<HostTabs>
+<template #pyside6>
+
+Python 宿主不用管，默认自动回收：**空闲 10 分钟**没被取用的资产会清掉；字节总量超过 **256 MB** 时按「最久未用」淘汰（`from_file()` 的资产不占内存，只留一个路径）。要调：
 
 ```python
 AxonAsset.configure(ttl=300, budget=64 << 20)   # 秒 / 字节；<=0 表示不限
 AxonAsset.release(url)                          # 确实想立刻腾出来
 ```
 
-Tauri 的 `axon_tauri_host::assets` 不做自动回收（没有 TTL / 预算）：进程结束才整体释放，或自己调 `assets::release(&url)`。
+</template>
+<template #pywebview>
+
+与 Python 宿主同一套 `AxonAsset`：默认自动回收（空闲 10 分钟 / 256 MB 预算），`AxonAsset.configure(...)` 可调，`AxonAsset.release(url)` 可立刻释放。
+
+</template>
+<template #tauri>
+
+`axon_tauri_host::assets` 不做自动回收（没有 TTL / 预算）：进程结束才整体释放，或自己调 `assets::release(&url)`。
+
+</template>
+<template #mygo>
+
+`axonmygo` 不做自动回收（没有 TTL / 预算）：进程结束才整体释放，或自己调 `axonmygo.ReleaseAsset(url)`。
+
+</template>
+</HostTabs>
 :::
 
 ::: tip Range 支持随宿主不同
-- **PySide6**：Range 由 Qt / Chromium 处理，回 `206 Partial Content` + 正确的 `Content-Range`，所以**视频拖动进度条、
-  边下边播、断点续传都能用**；越界区间框架自己拦掉（让渲染进程 seek 越界会直接 abort）。
-- **Tauri**：自定义协议自己解析 `Range`，同样回 `206`；多区间（`Range: bytes=0-99,200-299`）不实现 multipart，
-  按整份回 `200`（RFC 允许）；越界区间回 `416`。
-- **pywebview**：没有自定义 scheme，资产挂在 `http://127.0.0.1:<port>/__axon_asset/<token>/<name>` 的本机 HTTP 上；
-  这个小服务不处理 `Range`，始终整份 `200` —— 图片和整文件下载没问题，**视频拖动暂不可用**。
+<HostTabs>
+<template #pyside6>
+
+Range 由 Qt / Chromium 处理，回 `206 Partial Content` + 正确的 `Content-Range`，所以**视频拖动进度条、边下边播、断点续传都能用**；越界区间框架自己拦掉（让渲染进程 seek 越界会直接 abort）。
+
+</template>
+<template #pywebview>
+
+没有自定义 scheme，资产挂在 `http://127.0.0.1:<port>/__axon_asset/<token>/<name>` 的本机 HTTP 上；这个小服务不处理 `Range`，始终整份 `200` —— 图片和整文件下载没问题，**视频拖动暂不可用**。
+
+</template>
+<template #tauri>
+
+自定义协议自己解析 `Range`，同样回 `206`；多区间（`Range: bytes=0-99,200-299`）不实现 multipart，按整份回 `200`（RFC 允许）；越界区间回 `416`。
+
+</template>
+<template #mygo>
+
+自定义协议自己解析 `Range`，同样回 `206`；多区间不实现 multipart，按整份回 `200`（RFC 允许）；越界区间回 `416`。Windows 上资产 URL 是 `http://axon.localhost/asset/<token>/<name>`。
+
+</template>
+</HostTabs>
 :::
 
 ::: tip 什么时候还是走通道

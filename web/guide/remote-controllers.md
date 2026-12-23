@@ -156,15 +156,39 @@ stdio 上的一行一个 JSON，启动先发 `hello`（带协议版本、方法/
 
 ## 当前限制
 
-- 挂载入口按宿主不同：Python 宿主（PySide6 / pywebview）显式 `AxonController.register(RemoteController(…))`；Tauri 宿主用环境变量 `AXON_REMOTE="命令 参数…"` 挂一个进程外控制器（见[宿主侧 API](/api/python)）。四套宿主都支持进程外控制器。
+- 挂载入口按宿主不同：
+
+<HostTabs>
+<template #pyside6>
+
+在 Python 宿主里显式注册：`AxonController.register(RemoteController(…))`（见[宿主侧 API](/api/python)）。
+
+</template>
+<template #pywebview>
+
+在 Python 宿主里显式注册：`AxonController.register(RemoteController(…))`（见[宿主侧 API](/api/python)）。
+
+</template>
+<template #tauri>
+
+用环境变量 `AXON_REMOTE="命令 参数…"` 挂一个进程外控制器（见[宿主侧 API](/api/python)）。
+
+</template>
+<template #mygo>
+
+用环境变量 `AXON_REMOTE="命令 参数…"`，或在应用里调 `host.Kernel().SpawnRemote(命令, 参数, env)`。
+
+</template>
+</HostTabs>
+
 - 每次属性读写都是一次往返；高频小属性建议改成方法一次取回。
-- 事件（`AxonEvent`）的发布方目前仍是宿主（Python 侧 `dispatch_js_event` / Tauri 侧由页面回调驱动），外部控制器还不能订阅；后续版本补。
+- 事件（`AxonEvent`）的发布方目前仍是宿主（各宿主派发方式见[事件](/examples/event)），外部控制器还不能订阅；后续版本补。
 
 ## 排错
 
 - 启动超时：先手动跑一遍命令，确认第一行是 `hello` 而不是别的输出；`go run` 首次编译慢，
   可以调大 `timeout` 或改用编译好的二进制。
-- 名字对不上：`hello` 里的名字就是前端 `Axon.<名字>`，Python 侧注册的第一个参数要与它一致。
+- 名字对不上：`hello` 里的名字就是前端 `Axon.<名字>`，宿主侧注册的第一个参数要与它一致。
 - 版本不匹配：错误信息里有双方版本，升 SDK 或宿主其一。
 - 想确认线格式：`npx axon-conformance node echo.mjs`（Go 用 `go -C sdk/go run ./echo`，并设
   `AXON_CONFORMANCE_PROFILE=go`），这套断言不依赖 Qt，任何语言的 SDK 跑绿即视为接上。

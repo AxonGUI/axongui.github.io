@@ -10,12 +10,11 @@ APIs — **write them separately, never mixed**:
 
 | Direction | Sender | Receiver |
 | --- | --- | --- |
-| JS → host | `AxonEvent.dispatchPYEvent({ type, args })` | Python: `AxonEvent.add_listener(type, fn)` (no public Rust subscription API — see below) |
-| host → JS | Python: `AxonEvent.dispatch_js_event(web, type, args)`; Rust: `js::call("AxonEvent", "dispatchEvent", …)` | `AxonEvent.addListener(type, fn)` |
+| JS → host | `AxonEvent.dispatchPYEvent({ type, args })` | host-side listener (see the language tabs) |
+| host → JS | host-side dispatch (see the language tabs) | `AxonEvent.addListener(type, fn)` |
 
 Window broadcast (`AxonCross.emit`) is also host → JS; see
-[cross-window interaction](/en/examples/multi-window). Host-side code has **Python** and **Rust**
-tabs; the web-side code is the same for all four hosts.
+[cross-window interaction](/en/examples/multi-window). Host-side code is split into language tabs (Python / Rust / Go); the web-side code is the same on every host.
 
 ## Direction 1: JS fires → host listens
 
@@ -53,17 +52,40 @@ class DemoController:
 
 The Tauri host does not expose a user-side subscription for `AxonEvent.dispatchPYEvent`: its built-in
 `AxonEvent` controller is only the test bus (it records the `dispatch_event` calls it receives), and
-the Rust SDK has no `add_listener` counterpart. For JS → host events use a Python host; on Tauri,
-flip the direction and call a Rust controller method from JS instead
-(`await Axon.Greeter.onPong(1, 2, 3)`) — same effect, and it can return a value.
+the Rust SDK has no `add_listener` counterpart. For JS → host events use another host tab, or call a
+Rust controller method from JS instead (`await Axon.Greeter.onPong(1, 2, 3)`) — same effect, and it
+can return a value.
+
+</template>
+<template #go>
+
+```go [main.go]
+import (
+	"fmt"
+
+	axonmygo "github.com/AxonGUI/Axon/hosts/go/mygo"
+)
+
+func main() {
+	host, err := axonmygo.New(axonmygo.WebRootFromEnv("../web/dist"), &DemoController{})
+	if err != nil {
+		panic(err)
+	}
+	host.OnEvent("demo:pong", func(args []any) {
+		fmt.Println("received event", args)
+	})
+	// … start the window as usual
+}
+```
+
+The listener runs on the goroutine that fired the event; use MyGo's main-thread dispatcher when you need the UI thread.
 
 </template>
 </LangTabs>
 
 <LiveDemo id="eventJsToPy" />
 
-Python listeners run on a worker thread — **do not do slow work inside them**; hand heavy work to a
-queue or back to the main thread with `AxonMagicGUI.run`.
+Listeners run on a host worker thread / goroutine — **do not do slow work inside them**; hand heavy work to a queue or switch back to the UI thread for your host language.
 
 ## Direction 2: host fires → JS listens
 
@@ -93,7 +115,24 @@ js::call("AxonEvent", "dispatchEvent", vec![json!("demo:event"), json!("hello fr
 ```
 
 `js::call("AxonEvent", "dispatchEvent", …)` reaches the JS-side `AxonEvent.dispatchEvent`, so every
-`addListener` in every window gets it (Tauri has one webview per window and no `AxonCross` broadcasts).
+`addListener` in every window gets it.
+
+</template>
+<template #go>
+
+```go [main.go]
+import (
+	"time"
+
+	axon "github.com/AxonGUI/Axon/sdk/go"
+)
+
+// send only: event name and payload (reaches JS-side AxonEvent.dispatchEvent)
+_, err := axon.JSCall("AxonEvent", "dispatchEvent", []any{"demo:event", "hello from go"}, 5*time.Second)
+_ = err
+```
+
+The MyGo host can also call `host.PushEventInbound("MainView", "demo:event", "hello from go")` (or `host.QueueAxonEvent(...)` to push after the current reply).
 
 </template>
 </LangTabs>
@@ -115,6 +154,9 @@ AxonEvent.addListener("demo:event", onEvent);                    // [!code highl
 A single call waits until it finishes; if you want the UI to see intermediate state, push events
 from the long-running method:
 
+<LangTabs>
+<template #python>
+
 ```python [controller.py]
 def stream(self, count: int = 4) -> dict:
     for i in range(count):
@@ -124,6 +166,47 @@ def stream(self, count: int = 4) -> dict:
         time.sleep(0.15)
     return {"done": count}
 ```
+
+</template>
+<template #rust>
+
+```rust [src-tauri/src/main.rs]
+use axon_controller::js;
+use serde_json::json;
+
+#[axon]
+fn stream(&self, count: i64) -> serde_json::Value {
+    for i in 0..count {
+        let _ = js::call(
+            "AxonEvent",
+            "dispatchEvent",
+            vec![json!("demo:progress"), json!({"step": i + 1, "total": count})],
+            5000,
+        );
+        std::thread::sleep(std::time::Duration::from_millis(150));
+    }
+    json!({"done": count})
+}
+```
+
+</template>
+<template #go>
+
+```go [main.go]
+func (d *DemoController) Stream(count int) map[string]any {
+	for i := 0; i < count; i++ {
+		_, _ = axon.JSCall("AxonEvent", "dispatchEvent", []any{
+			"demo:progress",
+			map[string]any{"step": i + 1, "total": count},
+		}, 5*time.Second)
+		time.Sleep(150 * time.Millisecond)
+	}
+	return map[string]any{"done": count}
+}
+```
+
+</template>
+</LangTabs>
 
 ```javascript [app.js]
 AxonEvent.addListener("demo:progress", ({ step, total }) => {
@@ -150,9 +233,8 @@ On the Python side: `AxonEvent.remove_listener(type, fn)` and `AxonEvent.remove_
 ## Built-in host events
 
 The window itself emits events too — the full per-host list is in the
-[host capability matrix](/en/guide/hosts#events): `loadFailed`, `windowClosed`, `windowCloseRequested`,
-`windowState` on all hosts; `loadFinished`, `contextMenu`, `dragEnter`, `dragMove`, `drop`,
-`dragLeave`, `hide`, `show` on Qt and pywebview. They work exactly like custom events, and the
+[host capability matrix](/en/guide/hosts#events), such as `loadFailed`, `windowClosed`,
+`windowCloseRequested`, `windowState`, `loadFinished`. They work exactly like custom events, and the
 receiver is always JS:
 
 ```javascript [app.js]
@@ -178,8 +260,7 @@ off();
 
 ## Takeaways
 
-- **Two directions, two APIs**: `dispatchPYEvent` is JS → host; `dispatch_js_event` / `AxonCross.emit`
-  (Python) and `js::call("AxonEvent", "dispatchEvent", …)` (Rust) are host → JS;
+- **Two directions, two APIs**: `dispatchPYEvent` is JS → host; host-side dispatch follows the language tab;
 - event names must match exactly on both sides (`demo:pong` ≠ `demo:Pong`);
 - payloads must be JSON-representable;
 - never do slow work in a listener, and never throw from one (it is only logged, never sent back).

@@ -131,13 +131,40 @@ It needs a Python environment and builds should not. The plugin only attaches to
 generated file, and CI catches drift with `--check`.
 :::
 
-The six framework templates on PySide6 and pywebview (Vue / React / Angular) ship `npm run types` and
-`npm run types:check`.
+<HostTabs>
+<template #pyside6>
 
-pywebview-vanilla is a plain TypeScript template and has no such script. The three Tauri templates write
-their controllers in Rust: `axon-gui types` only scans Python controllers and frontend controllers, it
-**does not read Rust** — the template's `web/src/axon.generated.ts` is an example; edit it by hand to
-match your `#[axon_controller::controller]` types.
+The 3 framework templates (Vue / React / Angular) ship:
+
+```bash
+npm run types        # regenerate
+npm run types:check  # verify (used by CI)
+```
+
+</template>
+<template #pywebview>
+
+The 3 framework templates (Vue / React / Angular) ship:
+
+```bash
+npm run types        # regenerate
+npm run types:check  # verify (used by CI)
+```
+
+pywebview-vanilla is a plain TypeScript template and has no such script.
+
+</template>
+<template #tauri>
+
+The 3 templates write their controllers in Rust: `axon-gui types` only scans Python controllers and frontend controllers, it **does not read Rust** — the template's `web/src/axon.generated.ts` is an example; edit it by hand to match your `#[axon_controller::controller]` types.
+
+</template>
+<template #mygo>
+
+The 3 templates write their controllers in Go: `axon-gui types` only scans Python controllers and frontend controllers, it **does not read Go** — the template's `web/src/axon.generated.ts` is an example; edit it by hand to match your Go controller method signatures.
+
+</template>
+</HostTabs>
 
 ## Reverse direction: calling frontend code from Python
 

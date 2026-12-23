@@ -2,9 +2,8 @@
 
 <span class="channel-tag">宿主 → 所有窗口</span>
 
-一个进程里可以开多个窗口。`Axon.broadcast`（Python 宿主）把一次调用发给**所有还在的窗口**里
-同名对象的同名方法，每个窗口返回一个 `Future`，拿回一个列表。Tauri 上同样的事用 JS 侧的
-`AxonCross.broadcast()`（见[跨窗口交互](/examples/multi-window)）。
+一个进程里可以开多个窗口。宿主侧可以把一次调用发给**所有还在的窗口**里同名对象的同名方法；
+也可以直接在 JS 侧用 `AxonCross.broadcast()`（见[跨窗口交互](/examples/multi-window)）。宿主侧按语言分页签（Python / Rust / Go）。
 
 它跟回主线程没有关系：回主线程管的是"在哪条线程执行"，广播管的是"发给谁"。
 
@@ -23,7 +22,7 @@ for future in futures:          # 想等结果就取，不关心就跳过
     future.result(5)
 ```
 
-Python 档在 PySide6 与 pywebview 上通用（`Axon.broadcast` 遍历的是两个宿主共用的窗口表）。
+Python 宿主通用。
 
 </template>
 <template #rust>
@@ -31,6 +30,12 @@ Python 档在 PySide6 与 pywebview 上通用（`Axon.broadcast` 遍历的是两
 Tauri 宿主没有 Rust 侧的广播 API：Rust SDK 不提供 `AxonCross` / broadcast 的对应函数。一次打到所有窗口请用
 JS 侧 `AxonCross.broadcast({ controller, func, args })`；从 Rust 控制器里要通知某个窗口，用
 `axon_controller::js::call("窗口名对应的 JS 控制器", …)`（见[从宿主调 JS](/examples/py-to-js)）。
+
+</template>
+<template #go>
+
+Go 宿主暂无宿主侧广播 API；一次打到所有窗口请用 JS 侧 `AxonCross.broadcast({ controller, func, args })`。
+从 Go 控制器里通知主窗口可用 `axon.JSCall(...)`（见[从宿主调 JS](/examples/py-to-js)）；向指定窗口推事件用 `host.PushEventInbound(web, event, args...)`。
 
 </template>
 </LangTabs>
@@ -60,11 +65,10 @@ AxonController.register("DocsJS", {
 ## 要点
 
 - **不保证顺序**，也不做去重：每个窗口都会收到一次。
-- **失败是独立的**：某个窗口的方法抛了异常，只影响它自己那个 `Future`；
-  可以用 `future.exception()` 单独检查。
+- **失败是独立的**：某个窗口的方法抛了异常，只影响它自己那份结果；按页签里的写法逐个检查。
 - **窗口关掉就没有了**：广播只打给当前活着的窗口，不排队、不补发。
 - **只给「所有窗口都该知道」的通知用**（比如主题切换、全局状态变化）；
-  只发给某一个窗口时，直接 `Axon("那个窗口名").DocsJS.note(...)`。
+  只发给某一个窗口时，点名调用那个窗口的 JS 控制器。
 
 ::: tip 相关
 需要把调用送回宿主 UI 线程，用[回主线程](/examples/magicgui)。

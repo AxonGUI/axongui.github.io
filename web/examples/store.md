@@ -27,12 +27,27 @@ store.prop("theme").set("dark")
 print(store.prop("theme").value)
 ```
 
-Python 档在 PySide6 与 pywebview 上通用。
+Python 宿主通用。
 
 </template>
 <template #rust>
 
-Tauri 宿主内建了与 JS 侧同名的 store 表（`__AxonStore_<id>__`），但 Rust SDK 还没有宿主侧的 store 读写 API。JS 侧的 `AxonStore` 照常可用；要在宿主侧参与读写，用 Python 宿主，或经 Rust 控制器的方法 / 属性中转。
+Tauri 宿主内建了与 JS 侧同名的 store 表（`__AxonStore_<id>__`），但 Rust SDK 还没有宿主侧的 store 读写 API。JS 侧的 `AxonStore` 照常可用；要在宿主侧参与读写，经 Rust 控制器的方法 / 属性中转，或改用其它语言页签的宿主。
+
+</template>
+<template #go>
+
+```go [main.go]
+host, err := axonmygo.New(axonmygo.WebRootFromEnv("../web/dist"), &DemoController{})
+if err != nil {
+	panic(err)
+}
+
+host.StoreWrite("docs-store", "user", "travis")   // 写：会同步给持有同名 store 的网页
+fmt.Println(host.StoreRead("docs-store", "user")) // 读：本地缓存
+```
+
+Go 宿主侧提供 `StoreRead(id, key)` / `StoreWrite(id, key, value)`；写入会向持有该 store 的窗口推 `setFromPeer`。
 
 </template>
 </LangTabs>
@@ -80,7 +95,7 @@ const count = store.get<number>("counter");
 
 ## 要点
 
-- **名字要对上**：`AxonStore("docs-store", ...)` 与 `new AxonStore("docs-store")` 是同一份；名字不同就是两份独立数据。
+- **名字要对上**：宿主侧与 JS 侧的 store 名一致才是同一份；名字不同就是两份独立数据。
 - **读不需要 await**（JS 里 `store.get("k")` 是同步的），因为读的是本地副本；要属性对象（写回用）用 `store.prop("k")`。
 - **不要拿它当消息队列**：它不保证事件顺序语义，需要「通知」请用[事件](/examples/event)。
 - **值要能 JSON 序列化**：`dict` / `list` / 基本类型。

@@ -2,7 +2,7 @@
 
 <span class="channel-tag">宿主 → JS</span>
 
-反方向也一样简单：网页里注册一个普通对象，宿主侧用 `Axon("窗口名").对象名.方法名(...)`（Python）或 `axon_controller::js::call(...)`（Rust）调它。宿主侧代码分 Python / Rust 两档（Go 宿主见 [Go 控制器](/guide/controllers/go)），网页侧四种宿主通用。
+反方向也一样简单：网页里注册一个普通对象，宿主侧用各语言 SDK 调它。宿主侧按语言分页签（Python / Rust / Go），网页侧代码与宿主无关。
 
 ## JS 侧：注册一个对象
 
@@ -76,6 +76,31 @@ fn call_js() -> Result<(), InvokeError> {
 Rust 控制器方法都是同步的：`js::call` 会阻塞当前宿主工作线程直到回包或超时，超时/JS 抛错都以 `Err(String)` 返回，`map_err` 成 `InvokeError::typed("JSRuntimeError", …)` 就能传回 JS 侧。`js::call_with_kwargs(controller_id, prop, args, kwargs, timeout_ms)` 对应关键字参数形式。
 
 </template>
+<template #go>
+
+```go [main.go]
+import (
+	"time"
+
+	axon "github.com/AxonGUI/Axon/sdk/go"
+)
+
+// 调用并等结果（单位 time.Duration）；超时返回 error，不会永远挂着
+result, err := axon.JSCall("DocsJS", "mirror", []any{map[string]any{"hello": "from go"}}, 5*time.Second)
+if err != nil {
+	return err
+}
+echoed, err := axon.JSCall("DocsJS", "sleepEcho", []any{"hi", 200}, 5*time.Second)
+if err != nil {
+	return err
+}
+_ = result
+_ = echoed
+```
+
+Go 控制器里每个请求在独立 goroutine 执行；`JSCall` 会阻塞当前 goroutine 直到回包或超时。`JSCallWithKwargs(controller, prop, args, kwargs, timeout)` 对应关键字参数形式；这些调用需要宿主启动时已调 `host.JSInstall()`。
+
+</template>
 </LangTabs>
 
 <LiveDemo id="pyToJs" />
@@ -104,6 +129,16 @@ js::set("DocsJS", "value", json!(99), 5000)
 ```
 
 </template>
+<template #go>
+
+```go [main.go]
+value, err := axon.JSGet("DocsJS", "value", 5*time.Second)   // 读
+_, err = axon.JSSet("DocsJS", "value", 99, 5*time.Second)   // 写
+_ = value
+_ = err
+```
+
+</template>
 </LangTabs>
 
 <LiveDemo id="pyToJsProperty" />
@@ -127,7 +162,7 @@ AxonController.register("DocsJS", DocsJS);
 
 ## 要点
 
-- **`.result(timeout)` 或 `await`**（Rust 用 `js::call(..., timeout_ms)`）：不取结果的话，JS 侧的返回会被丢掉，你还看不到错误。
-- **窗口名必须对**：`Axon("MainView")` 里的名字要和 `AxonGUI("MainView", ...)` 一样，否则报 `web 'MainView' not found`。
-- **JS 侧抛的错在 Python 是 `JSRuntimeError`**，可以被 `try/except` 接住（Rust 是 `js::call` 返回的 `Err(String)`）。
+- **一定要取结果**：按页签里的写法等返回（不取的话 JS 侧的返回会被丢掉，还看不到错误）。
+- **窗口名必须对**：目标窗口名要和宿主创建窗口时用的名字一致，否则报 `web 'MainView' not found`。
+- **JS 侧抛的错会传回宿主侧**：按语言分别以异常/`Err`/`error` 返回。
 - **宿主 → JS 只能在窗口活着的时候调**；页面还没加载完时调用会失败，需要的话用 `loadFinished` 事件等一等（见[事件](/examples/event)）。

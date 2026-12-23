@@ -2,10 +2,7 @@
 
 <span class="channel-tag">host → all windows</span>
 
-A process can open several windows. On a Python host, `Axon.broadcast` sends one call to the method of
-the same name on the object of the same name in **every window that is still alive**, returning one
-`Future` per window in a list. On Tauri, the same thing is the JS-side `AxonCross.broadcast()` (see
-[cross-window interaction](/en/examples/multi-window)).
+A process can open several windows. The host can send one call to the method of the same name on the object of the same name in **every window that is still alive**; alternatively use `AxonCross.broadcast()` on the JS side (see [cross-window interaction](/en/examples/multi-window)). Host-side code is split into language tabs (Python / Rust / Go).
 
 It has nothing to do with running on the UI thread: that is about *which thread* runs the code, the
 broadcast is about *who receives it*.
@@ -25,8 +22,6 @@ for future in futures:          # collect the results if you care, otherwise ski
     future.result(5)
 ```
 
-The Python tab applies to both PySide6 and pywebview (both keep their windows in the same registry).
-
 </template>
 <template #rust>
 
@@ -34,6 +29,12 @@ The Tauri host has no Rust-side broadcast API: the Rust SDK has no `AxonCross` /
 To hit every window, use JS `AxonCross.broadcast({ controller, func, args })`; to notify one window from a
 Rust controller, call `axon_controller::js::call("window-label JS controller", …)` (see
 [Calling JS from the host](/en/examples/py-to-js)).
+
+</template>
+<template #go>
+
+The Go host has no host-side broadcast API yet; to hit every window use JS `AxonCross.broadcast({ controller, func, args })`.
+From a Go controller, notify the main window with `axon.JSCall(...)` (see [Calling JS from the host](/en/examples/py-to-js)); push an event to a specific window with `host.PushEventInbound(web, event, args...)`.
 
 </template>
 </LangTabs>
@@ -64,11 +65,9 @@ AxonController.register("DocsJS", {
 ## Key points
 
 - **No ordering guarantee** and no de-duplication: every window gets the call once.
-- **Failures are independent**: an exception in one window only affects that window's `Future`; inspect it
-  with `future.exception()`.
+- **Failures are independent**: an exception in one window only affects that window's own result; inspect each result as shown in your language tab.
 - **Closed windows are gone**: the broadcast only reaches live windows; nothing is queued or replayed.
-- **Use it for "everyone should know"** notifications (theme change, global state). To reach one specific
-  window, call `Axon("that-window").DocsJS.note(...)`.
+- **Use it for "everyone should know"** notifications (theme change, global state); to reach one specific window, call its JS controller by name.
 
 ::: tip Related
 To run something on the Qt main thread, use the [magic window](/en/examples/magicgui).

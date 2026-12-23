@@ -19,7 +19,10 @@ pip install axon-shell       # 可选：外观层（会自动带上 axon-gui[qt]
 
 装完 `python -c "import axon, axon_shell"` 不报错就对了。
 
-## Python 侧：换个窗口类
+## 宿主侧：换个窗口类
+
+<HostTabs>
+<template #pyside6>
 
 ```python
 import sys
@@ -50,9 +53,34 @@ def main() -> int:
 raise SystemExit(main())
 ```
 
-`AxonShellWindow` 就是 `AxonGUI` 的子类：去系统边框、设图标、初始尺寸按屏幕可用区域收 94% 并居中，另外注册一个 `Axon.Window` 控制器。
+`AxonShellWindow` 就是 `AxonGUI` 的子类：去系统边框、设图标、初始尺寸按屏幕可用区域收 94% 并居中，另外注册一个 `Axon.Window` 控制器。`ShellWindow(host, web_name, url, …)` 是 0.5 起的宿主无关入口，只依赖宿主契约的壳原语（`window_control` / `window_state` / 宿主事件），把 `Pyside6Host()` 传进去即可；`AxonShellWindow` 是保留的 Qt 兼容入口（签名不变，0.5 起 `WindowBridge` 不再公开导出）。本宿主有 27 种 `window_control` 操作与 `window.drag` / `window.menu`。
 
-`ShellWindow(host, web_name, url, …)` 是 0.5 起的宿主无关入口：只依赖宿主契约的壳原语（`window_control` / `window_state` / 宿主事件），把 `Pyside6Host()` 传进去即可；`AxonShellWindow` 是保留的 Qt 兼容入口（签名不变，0.5 起 `WindowBridge` 不再公开导出）。壳原语按宿主不同（完整对照见[宿主能力矩阵](/guide/hosts)）：PySide6 有 27 种 `window_control` 操作与 `window.drag` / `window.menu`；pywebview（6.0.15 起）有 24 种操作、`window_state` 与 `windowState` / `windowCloseRequested` / `windowClosed` 事件，但 `window.drag` / `window.menu` / `tray` 不声明（拖动走 `shell.js` 的 JS 兜底）；Tauri 只有 9 种 `window_control` 操作，没有无边框 / 拖动区 / 原生菜单（不声明 `window.frameless` / `window.drag` / `window.menu`）。
+</template>
+<template #pywebview>
+
+```python
+from axon.hosts.pywebview import PyWebviewHost
+from axon_shell import ShellWindow
+
+host = PyWebviewHost()
+win = ShellWindow(host, "MainView", "http://127.0.0.1:5173/", title="My App")
+host.start(gui=None)
+```
+
+`ShellWindow` 在 pywebview 上只依赖宿主原语：24 种 `window_control` 操作、`window_state` 与 `windowState` / `windowCloseRequested` / `windowClosed` 事件，并支持无边框（`window.frameless`）；`window.drag` / `window.menu` / `tray` 不声明（拖动走 `shell.js` 的 JS 兜底）。`AxonShellWindow` 是 Qt 兼容入口，不能用于 pywebview。
+
+</template>
+<template #tauri>
+
+AxonShell 是 Python 包，Tauri 宿主不能加载它；宿主侧只有 9 种 `window_control` 操作与 `window.screens`，不声明 `window.frameless` / `window.drag` / `window.menu`，因此不能直接复刻本页的 AxonShell 自绘标题栏。页面侧可用 Tauri 自身的窗口 API。
+
+</template>
+<template #mygo>
+
+AxonShell 是 Python 包，MyGo 宿主不能加载它；宿主侧只有 9 种 `window_control` 操作与 `window.screens`，不声明 `window.frameless` / `window.drag` / `window.menu`，因此不能直接复刻本页的 AxonShell 自绘标题栏。窗口外观用 `mygo.WindowOptions` 在开窗时设置。
+
+</template>
+</HostTabs>
 
 ## 网页侧：写你自己的标题栏
 
@@ -95,7 +123,7 @@ print(assets_dir())   # .../axon_shell/assets
 
 | 名字 | 说明 |
 | --- | --- |
-| `AxonShellWindow(...)` | 无边框窗口 + `Axon.Window` 控制器 + 图标 + 不超出屏幕的初始尺寸（Qt 兼容入口） |
+| `AxonShellWindow(...)` | 无边框窗口 + `Axon.Window` 控制器 + 图标 + 不超出屏幕的初始尺寸（仅 PySide6 宿主） |
 | `ShellWindow(host, ...)` | 宿主无关窗口壳（0.5）：只依赖 `host` 的壳原语，同样注册 `Axon.Window` |
 | `Axon.Window` | 窗口按钮（`minimize` `maximize` `restore` `toggleMaximize` `toggleFullScreen` `close`）、显隐（`show` `hide` `activate` `isVisible` `flash`）、外观（`setTitle` `setAlwaysOnTop` `setOpacity` `setSkipTaskbar`）、尺寸（`setMinimumSize` `setMaximumSize` `setResizable` `resizeTo`）、位置（`moveTo` `moveBy` `setBounds` `center` `beginSystemMove`）、查询（`state` `frame` `isMaximized` `platform`）、屏幕（`screens` `currentScreen`）、菜单（`popupMenu` `closeMenu` `systemMenu`）、拖动区（`setDragRegions`） |
 | `window:state` 事件 | 位置 / 尺寸 / 最大化 / 全屏 / 焦点变化（60ms 合并），字段含 `visible focused alwaysOnTop resizable` |
@@ -103,7 +131,7 @@ print(assets_dir())   # .../axon_shell/assets
 | `window:menu` 事件 | 原生菜单被选中：`{requestId, id}` |
 | `AxonShell.init()` | 接上 `data-axon-drag` / `data-axon-window` 与上面两个事件 |
 | `AxonShell.drag.refresh()` | 布局变了以后重新上报拖动区 |
-| `AxonShell.menu.native(spec)` | 让宿主弹原生菜单（仅 PySide6 声明 `window.menu`；`{id,label,shortcut?,kind?:separator/check/radio,checked?,disabled?,items?}`） |
+| `AxonShell.menu.native(spec)` | 让宿主弹原生菜单（宿主声明 `window.menu` 时可用；`{id,label,shortcut?,kind?:separator/check/radio,checked?,disabled?,items?}`） |
 
 页面里也可以完全不用 `shell.js`，直接调 `Axon.Window`——它就是普通控制器：
 
@@ -114,8 +142,29 @@ const frame = await Axon.Window.frame();
 
 ## 各平台怎么动窗口
 
-- **Windows（PySide6 宿主）**：Python 接管 `WM_NCHITTEST`——上报的拖动区返回 `HTCAPTION`，边框 6px 返回 `HTLEFT/HTRIGHT/HTTOP/...`。拖动、双击最大化、贴边、四边缩放都是系统行为，没有 JS 手搓的延迟。
+<HostTabs>
+<template #pyside6>
+
+- **Windows**：Python 接管 `WM_NCHITTEST`——上报的拖动区返回 `HTCAPTION`，边框 6px 返回 `HTLEFT/HTRIGHT/HTTOP/...`。拖动、双击最大化、贴边、四边缩放都是系统行为，没有 JS 手搓的延迟。
 - **Linux / macOS**：优先 `startSystemMove()`；不支持时 `shell.js` 用指针增量 + `moveTo/resizeTo` 兜底，八向缩放靠 8 条透明热区。
+
+</template>
+<template #pywebview>
+
+无边框由 pywebview 原生参数实现；`shell.js` 负责上报拖动区并用指针增量 + `moveTo/resizeTo` 拖动/缩放（宿主不声明 `window.drag`）。
+
+</template>
+<template #tauri>
+
+宿主没有无边框/拖动区原语；窗口外观用 Tauri 自身的窗口配置。
+
+</template>
+<template #mygo>
+
+宿主没有无边框/拖动区原语；窗口外观用 `mygo.WindowOptions` 在开窗时设置。
+
+</template>
+</HostTabs>
 
 所以拖动区只要标出来就行，不用写 `-webkit-app-region`（宿主也不认它）。
 

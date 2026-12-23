@@ -1,8 +1,7 @@
-# 宿主侧 API（Python / Rust）
+# 宿主侧 API（Python / Rust / Go）
 
 宿主侧写控制器、调前端用的 API。网页侧的 `Axon.*` 见 [网页侧 API](/api/javascript)。
-语义层在四套宿主上一致；宿主侧按语言分两种写法——PySide6 与 pywebview 都是 Python（同一套 `axon` 模块），
-Tauri 宿主是 Rust（`axon-controller` + `axon-tauri-host`）。
+语义层在四套宿主上一致；宿主侧按语言分页签（Python / Rust / Go）。
 
 <LangTabs>
 <template #python>
@@ -15,7 +14,7 @@ from axon import (
 from axon.hosts.pyside6 import AxonGUI, AxonMagicGUI
 ```
 
-分发包名是 `axon-gui`，模块名是 `axon`。这里讲 Python 宿主：PySide6 与 pywebview 共用这套 `axon` 模块，控制器、事件、Store 与 `Axon(...)` 调前端在两个宿主上一致；`AxonGUI`、`AxonMagicGUI` 与崩溃恢复是 PySide6（Qt）专属，pywebview 宿主用 `PyWebviewHost` 开窗，见[宿主能力矩阵](/guide/hosts)。
+分发包名是 `axon-gui`，模块名是 `axon`。`axon` 模块是 Python 宿主的公共 API；下面标着 PySide6 的小节是该宿主专属入口，其余小节通用。
 
 ## 类型
 
@@ -300,14 +299,48 @@ AxonCross.emit_to("charts", "theme:changed", "dark")  # 一个窗口
 
 ## 自检
 
-仓库自带一套真 WebEngine 的断言（PySide6 验证台 76 条，覆盖两条通道、store、事件、语法糖；pywebview 验证台 74 条，两条 Qt 专属的 `py/magic_gui*` 不适用）：
+仓库自带一套真 WebEngine 的断言：
+
+<HostTabs>
+<template #pyside6>
+
+PySide6 验证台 76 条，覆盖两条通道、store、事件、语法糖：
 
 ```bash
-hosts/python/.venv/bin/python hosts/python/tests/run_web_tests.py                 # PySide6
-hosts/python/.venv/bin/python hosts/python/tests/run_web_tests.py --host pywebview  # pywebview
+hosts/python/.venv/bin/python hosts/python/tests/run_web_tests.py
 ```
 
-其它批次：多窗口 37 条、崩溃与断线 20 条、`axon://` 媒体 11 条、宿主能力契约 4 条、pywebview 宿主 18 条；全部读数见[验证台读数](/notes/verified)。
+</template>
+<template #pywebview>
+
+pywebview 验证台 74 条，两条 Qt 专属的 `py/magic_gui*` 不适用：
+
+```bash
+hosts/python/.venv/bin/python hosts/python/tests/run_web_tests.py --host pywebview
+```
+
+</template>
+<template #tauri>
+
+Tauri 验证台 53 条零跳过（`AXON_VERIFY=1`）：
+
+```bash
+cargo run --release -p axon-tauri-host --manifest-path hosts/rust/Cargo.toml
+```
+
+</template>
+<template #mygo>
+
+MyGo 验证台 53 条零跳过：
+
+```bash
+cd hosts/go/mygo && go run ./cmd/axon-mygo
+```
+
+</template>
+</HostTabs>
+
+其它批次：多窗口 37 条、崩溃与断线 20 条、`axon://` 媒体 11 条、宿主能力契约 4 条；全部读数见[验证台读数](/notes/verified)。
 
 </template>
 <template #rust>
@@ -457,6 +490,148 @@ let v = store::read("docs-store", "k");
 ## 自检
 
 Rust 宿主验证台在框架仓库 `hosts/rust/tauri`（`AXON_VERIFY=1` 跑 53 条零跳过）；跨语言协议一致性套件见
+[多语言控制器](/guide/remote-controllers)。读数见[验证台读数](/notes/verified)。
+
+</template>
+<template #go>
+
+Go 宿主（MyGo）的宿主侧用两个模块：`github.com/AxonGUI/Axon/sdk/go`（控制器内核与调前端桥）和
+`github.com/AxonGUI/Axon/hosts/go/mygo`（MyGo 宿主壳）。按模板写法用 Go modules 依赖（版本号与框架同 tag）：
+
+```go [go.mod]
+module example.com/myapp
+
+go 1.27.3
+
+require (
+	github.com/AxonGUI/Axon/hosts/go/mygo v0.1.0
+	github.com/AxonGUI/Axon/sdk/go v0.3.0
+	github.com/egoist/mygo v0.11.1
+)
+```
+
+## `New` —— 建 MyGo 宿主
+
+```go [main.go]
+package main
+
+import (
+	axonmygo "github.com/AxonGUI/Axon/hosts/go/mygo"
+	"github.com/egoist/mygo"
+)
+
+type Greeter struct{}
+
+func (g *Greeter) Greet(name string) string {
+	return "你好，" + name + "！"
+}
+
+func main() {
+	host, err := axonmygo.New(axonmygo.WebRootFromEnv("../web/dist"), &Greeter{})
+	if err != nil {
+		panic(err)
+	}
+	if err := host.JSInstall(); err != nil {
+		panic(err)
+	}
+	mygo.App.WhenReady(func() {
+		host.OpenWindow(host.MainLabel(), mygo.WindowOptions{
+			Title:  "Axon MyGo",
+			URL:    axonmygo.DefaultPage(),
+			Width:  900,
+			Height: 600,
+		})
+	})
+	if err := mygo.App.Run(); err != nil {
+		panic(err)
+	}
+}
+```
+
+`axonmygo.New(webRoot, controllers...)` 创建宿主并注册控制器，`JSInstall()` 安装宿主 → 页面的调用桥，
+`WhenReady` 后 `OpenWindow` 开窗，`mygo.App.Run()` 启动事件循环。`webRoot` 是前端构建产物目录。
+环境变量 `AXON_MAIN_LABEL` 指定主窗口名（默认 `main`），`AXON_REMOTE` 可挂进程外控制器。
+
+## 控制器 —— 让网页调用 Go
+
+```go
+type Echo struct {
+	Total float64 `axon:"total"`
+}
+
+func (e *Echo) Add(a, b float64) float64 { return a + b }
+func (e *Echo) Get_total() float64       { return e.Total }
+```
+
+| 约定 | Go 写法 |
+| --- | --- |
+| 控制器名 | 结构体类型名（可用 `axon.WithName("…")` 覆盖） |
+| 方法 | 导出方法，名字首字母转小写（`Add` → `add`） |
+| 属性读/写 | 导出字段，默认名字首字母转小写，可用 `axon:"total"` 改名；`axon:"-"` 隐藏 |
+| 参数 | 只支持位置参数；带 `kwargs` 的调用会明确报错；整数收到小数报错不截断 |
+| 返回值 | JSON 可序列化值；最后一个返回值是 `error` 时，非 nil 会变成 JS 侧 rejected promise |
+| 出错 | 自定义错误类型实现 `AxonType() string` 可指定给 JS 看的类型名 |
+| 执行 | 每个请求一个 goroutine，不卡界面；共享状态自己加锁 |
+
+控制器实例必须传指针（`&Echo{}`）；字段与同名方法冲突时 `New` 直接报错。`axon.Serve(&Echo{})` 是只走 stdio 的旧入口，用于进程外控制器。
+
+## 调前端 —— `axon.JSCall` / `JSGet` / `JSSet`
+
+宿主启动时调用 `host.JSInstall()` 装好回包桥后，Go 控制器线程里直接用：
+
+```go
+import (
+	"time"
+
+	axon "github.com/AxonGUI/Axon/sdk/go"
+)
+
+mirrored, err := axon.JSCall("DocsJS", "mirror", []any{map[string]any{"a": 1}}, 5*time.Second)
+value, err := axon.JSGet("DocsJS", "value", 5*time.Second)
+_, err = axon.JSSet("DocsJS", "value", 99, 5*time.Second)
+```
+
+| 函数 | 说明 |
+| --- | --- |
+| `axon.JSCall(controller, prop, args, timeout)` | 调 JS 方法，阻塞到回包或超时（`timeout` 是 `time.Duration`） |
+| `axon.JSCallWithKwargs(controller, prop, args, kwargs, timeout)` | 带关键字参数的调用 |
+| `axon.JSGet(controller, prop, timeout)` | 读 JS 属性 |
+| `axon.JSSet(controller, prop, value, timeout)` | 写 JS 属性 |
+
+## 宿主侧服务 —— 事件 / Store / 资产 / 窗口
+
+```go
+// 事件：监听网页 AxonEvent.dispatchPYEvent，或向网页推事件
+host.OnEvent("demo:pong", func(args []any) { fmt.Println(args) })
+host.PushEventInbound("MainView", "demo:event", "hello from go")
+host.QueueAxonEvent("demo:progress", map[string]any{"step": 1})
+
+// Store：与网页 AxonStore 共用同一张表
+host.StoreWrite("docs-store", "k", "v")
+v := host.StoreRead("docs-store", "k")
+
+// 资产：登记字节/文件 → URL
+url := axonmygo.FromBytes(data, "chart.png")
+axonmygo.ReleaseAsset(url)
+
+// 窗口：列表 / 状态 / 控制
+labels := host.Labels()
+state, err := host.WindowStateOf("main")
+err = host.WindowControl("main", "maximize")
+```
+
+| 成员 | 说明 |
+| --- | --- |
+| `host.OnEvent(event, listener)` | 监听网页发来的事件；监听器在触发事件的 goroutine 里执行 |
+| `host.PushEventInbound(web, event, args...)` / `host.QueueAxonEvent(event, args...)` | 向指定窗口推事件 / 在当前回包后推送 |
+| `host.StoreRead(id, key)` / `host.StoreWrite(id, key, value)` | 读写与网页 `AxonStore` 共用的表；写会推 `setFromPeer` |
+| `axonmygo.FromBytes(data, name)` / `FromFile(path)` / `ReleaseAsset(url)` / `AssetCount()` | 资产登记与释放，返回 URL（Windows 上是 `http://axon.localhost/asset/…`） |
+| `host.Labels()` / `WindowStateOf(label)` / `WindowControl(label, op)` / `Screens()` | 窗口表 / 窗口状态 / 窗口控制 / 屏幕列表 |
+| `host.Command(web, op, arg)` | 验收与测试页用的内部查询/控制入口 |
+
+## 自检
+
+MyGo 验证台在框架仓库 `hosts/go/mygo`（53 条零跳过）；跨语言协议一致性套件见
 [多语言控制器](/guide/remote-controllers)。读数见[验证台读数](/notes/verified)。
 
 </template>

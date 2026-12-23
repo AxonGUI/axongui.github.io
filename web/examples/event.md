@@ -8,10 +8,10 @@
 
 | 方向 | 发送方 | 接收方 |
 | --- | --- | --- |
-| JS → 宿主 | `AxonEvent.dispatchPYEvent({ type, args })` | Python：`AxonEvent.add_listener(type, fn)`（Rust 暂无公共订阅 API，见下） |
-| 宿主 → JS | Python：`AxonEvent.dispatch_js_event(web, type, args)`；Rust：`js::call("AxonEvent", "dispatchEvent", …)` | `AxonEvent.addListener(type, fn)` |
+| JS → 宿主 | `AxonEvent.dispatchPYEvent({ type, args })` | 宿主侧监听（按语言页签写法） |
+| 宿主 → JS | 宿主侧派发（按语言页签写法） | `AxonEvent.addListener(type, fn)` |
 
-窗口之间的广播（`AxonCross.emit`）也是宿主 → JS 方向，见[跨窗口交互](/examples/multi-window)。宿主侧代码分 Python / Rust 两档（Go 宿主见 [Go 控制器](/guide/controllers/go)），网页侧四种宿主通用。
+窗口之间的广播（`AxonCross.emit`）也是宿主 → JS 方向，见[跨窗口交互](/examples/multi-window)。宿主侧按语言分页签（Python / Rust / Go），网页侧代码与宿主无关。
 
 ## 方向一：JS → 宿主
 
@@ -47,14 +47,38 @@ class DemoController:
 </template>
 <template #rust>
 
-Tauri 宿主暂不支持用户侧订阅 `AxonEvent.dispatchPYEvent`：宿主内建的 `AxonEvent` 控制器只负责测试总线（记录收到的 `dispatch_event`），Rust SDK 没有 `add_listener` 的对应 API。需要 JS → 宿主事件时请用 Python 宿主；Tauri 上可以反过来由 JS 直接调你的 Rust 控制器方法（`await Axon.Greeter.onPong(1, 2, 3)`），效果等价且能带返回值。
+Tauri 宿主暂不支持用户侧订阅 `AxonEvent.dispatchPYEvent`：宿主内建的 `AxonEvent` 控制器只负责测试总线（记录收到的 `dispatch_event`），Rust SDK 没有 `add_listener` 的对应 API。需要 JS → 宿主事件时请改用其它语言页签的宿主，或由 JS 直接调你的 Rust 控制器方法（`await Axon.Greeter.onPong(1, 2, 3)`），效果等价且能带返回值。
+
+</template>
+<template #go>
+
+```go [main.go]
+import (
+	"fmt"
+
+	axonmygo "github.com/AxonGUI/Axon/hosts/go/mygo"
+)
+
+func main() {
+	host, err := axonmygo.New(axonmygo.WebRootFromEnv("../web/dist"), &DemoController{})
+	if err != nil {
+		panic(err)
+	}
+	host.OnEvent("demo:pong", func(args []any) {
+		fmt.Println("收到事件", args)
+	})
+	// … 正常启动窗口
+}
+```
+
+监听器在触发事件的 goroutine 里执行；需要回 UI 线程时用 MyGo 的主线程调度。
 
 </template>
 </LangTabs>
 
 <LiveDemo id="eventJsToPy" />
 
-Python 的监听器在工作线程里执行，**不要在里面做耗时操作**——要干活就丢队列或者用 `AxonMagicGUI.run` 回主线程。
+监听器在宿主工作线程/goroutine 里执行，**不要在里面做耗时操作**——要干活就丢队列，或按宿主语言切回 UI 主线程。
 
 ## 方向二：宿主 → JS
 
@@ -81,6 +105,23 @@ use serde_json::json;
 js::call("AxonEvent", "dispatchEvent", vec![json!("demo:event"), json!("hello from rust")], 5000)
     .map_err(|e| axon_controller::InvokeError::typed("JSRuntimeError", e))?;
 ```
+
+</template>
+<template #go>
+
+```go [main.go]
+import (
+	"time"
+
+	axon "github.com/AxonGUI/Axon/sdk/go"
+)
+
+// 只负责发：事件名、参数（发到 JS 侧的 AxonEvent.dispatchEvent）
+_, err := axon.JSCall("AxonEvent", "dispatchEvent", []any{"demo:event", "hello from go"}, 5*time.Second)
+_ = err
+```
+
+MyGo 宿主也可以直接调 `host.PushEventInbound("MainView", "demo:event", "hello from go")`（或 `host.QueueAxonEvent(...)` 在当前调用回包后推送）。
 
 </template>
 </LangTabs>
@@ -137,6 +178,22 @@ fn stream(&self, count: i64) -> serde_json::Value {
 ```
 
 </template>
+<template #go>
+
+```go [main.go]
+func (d *DemoController) Stream(count int) map[string]any {
+	for i := 0; i < count; i++ {
+		_, _ = axon.JSCall("AxonEvent", "dispatchEvent", []any{
+			"demo:progress",
+			map[string]any{"step": i + 1, "total": count},
+		}, 5*time.Second)
+		time.Sleep(150 * time.Millisecond)
+	}
+	return map[string]any{"done": count}
+}
+```
+
+</template>
 </LangTabs>
 
 ```javascript [app.js]
@@ -163,7 +220,7 @@ Python 侧对应 `AxonEvent.remove_listener(type, fn)` 与 `AxonEvent.remove_all
 
 ## 宿主内置事件
 
-窗口本身也会发事件（各宿主支持的事件见[宿主能力矩阵](/guide/hosts#事件)，如 `loadFailed`、`windowClosed`、`windowCloseRequested`、`windowState`；Qt 与 pywebview 还提供页面级事件 `loadFinished`、`contextMenu`、`dragEnter`、`dragMove`、`drop`、`dragLeave`、`hide`、`show`），用法和自定义事件一样，接收方都在 JS：
+窗口本身也会发事件（各宿主支持的事件见[宿主能力矩阵](/guide/hosts#事件)，如 `loadFailed`、`windowClosed`、`windowCloseRequested`、`windowState`、`loadFinished`），用法和自定义事件一样，接收方都在 JS：
 
 ```javascript [app.js]
 AxonEvent.addListener("loadFinished", () => console.log("页面加载完成"));
@@ -187,7 +244,7 @@ off();
 
 ## 要点
 
-- **两个方向两套 API**：`dispatchPYEvent` 是 JS 发，`dispatch_js_event` / `AxonCross.emit`（Python）与 `js::call("AxonEvent", "dispatchEvent", …)`（Rust）是宿主发；
+- **两个方向两套 API**：`dispatchPYEvent` 是 JS 发，宿主侧派发按各语言页签里的写法；
 - 事件名两端必须一字不差（`demo:pong` ≠ `demo:Pong`）；
 - 参数只能是 JSON 能表示的东西；
 - 监听器里别做耗时操作，也别抛异常（会只打日志，不会传回发送方）。

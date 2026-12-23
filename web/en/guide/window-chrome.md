@@ -19,7 +19,10 @@ pip install axon-shell       # optional: the chrome layer (pulls axon-gui[qt]>=7
 
 If `python -c "import axon, axon_shell"` works, you are done.
 
-## Python side: swap the window class
+## Host side: swap the window class
+
+<HostTabs>
+<template #pyside6>
 
 ```python
 import sys
@@ -50,9 +53,34 @@ def main() -> int:
 raise SystemExit(main())
 ```
 
-`AxonShellWindow` is an `AxonGUI` subclass: frameless, themed icon, initial size clamped to 94% of the available screen and centred, plus a registered `Axon.Window` controller.
+`AxonShellWindow` is an `AxonGUI` subclass: frameless, themed icon, initial size clamped to 94% of the available screen and centred, plus a registered `Axon.Window` controller. `ShellWindow(host, web_name, url, …)` (0.5) is the host-agnostic entry: it depends only on the host contract's shell primitives (`window_control` / `window_state` / host events) — pass `Pyside6Host()`. `AxonShellWindow` stays as the Qt compatibility entry (same signature; since 0.5 `WindowBridge` is no longer exported). This host has 27 `window_control` operations plus `window.drag` / `window.menu`.
 
-`ShellWindow(host, web_name, url, …)` (0.5) is the host-agnostic entry: it depends only on the host contract's shell primitives (`window_control` / `window_state` / host events) — pass `Pyside6Host()`. `AxonShellWindow` stays as the Qt compatibility entry (same signature; since 0.5 `WindowBridge` is no longer exported). Shell primitives differ per host (see the full [host capability matrix](/en/guide/hosts)): PySide6 has 27 `window_control` operations plus `window.drag` / `window.menu`; pywebview (since 6.0.15) has 24 operations, `window_state` and the `windowState` / `windowCloseRequested` / `windowClosed` events, but `window.drag` / `window.menu` / `tray` are not declared (dragging uses the `shell.js` JS fallback); Tauri has only 9 `window_control` operations and no frameless window / drag regions / native menus (it does not declare `window.frameless` / `window.drag` / `window.menu`).
+</template>
+<template #pywebview>
+
+```python
+from axon.hosts.pywebview import PyWebviewHost
+from axon_shell import ShellWindow
+
+host = PyWebviewHost()
+win = ShellWindow(host, "MainView", "http://127.0.0.1:5173/", title="My App")
+host.start(gui=None)
+```
+
+On pywebview `ShellWindow` depends only on the host primitives: 24 `window_control` operations, `window_state` and the `windowState` / `windowCloseRequested` / `windowClosed` events, and frameless windows (`window.frameless`); `window.drag` / `window.menu` / `tray` are not declared (dragging uses the `shell.js` JS fallback). `AxonShellWindow` is the Qt compatibility entry and cannot be used with pywebview.
+
+</template>
+<template #tauri>
+
+AxonShell is a Python package and cannot be loaded by the Tauri host; the host side has only 9 `window_control` operations and `window.screens`, and does not declare `window.frameless` / `window.drag` / `window.menu`, so you cannot reproduce this page's AxonShell title bar directly. Use Tauri's own window API on the page side.
+
+</template>
+<template #mygo>
+
+AxonShell is a Python package and cannot be loaded by the MyGo host; the host side has only 9 `window_control` operations and `window.screens`, and does not declare `window.frameless` / `window.drag` / `window.menu`, so you cannot reproduce this page's AxonShell title bar directly. Set the window appearance with `mygo.WindowOptions` when opening the window.
+
+</template>
+</HostTabs>
 
 ## Page side: write your own title bar
 
@@ -95,15 +123,15 @@ Buttons, inputs and links inside `data-axon-drag` are automatically excluded fro
 
 | Name | What it does |
 | --- | --- |
-| `AxonShellWindow(...)` | frameless window + `Axon.Window` controller + icon + initial size that fits the screen (Qt compatibility entry) |
+| `AxonShellWindow(...)` | frameless window + `Axon.Window` controller + icon + initial size that fits the screen (PySide6 hosts only) |
 | `ShellWindow(host, ...)` | host-agnostic window shell (0.5): only the `host` shell primitives, registers `Axon.Window` the same way |
-| `Axon.Window` | `minimize` `maximize` `restore` `toggleMaximize` `toggleFullScreen` `close` `setAlwaysOnTop` `setTitle` `setDragRegions` `beginSystemMove` `moveTo` `resizeTo` `moveBy` `frame` `state` `platform` `popupMenu` `closeMenu` |
+| `Axon.Window` | window buttons (`minimize` `maximize` `restore` `toggleMaximize` `toggleFullScreen` `close`), visibility (`show` `hide` `activate` `isVisible` `flash`), appearance (`setTitle` `setAlwaysOnTop` `setOpacity` `setSkipTaskbar`), size (`setMinimumSize` `setMaximumSize` `setResizable` `resizeTo`), position (`moveTo` `moveBy` `setBounds` `center` `beginSystemMove`), queries (`state` `frame` `isMaximized` `platform`), screens (`screens` `currentScreen`), menus (`popupMenu` `closeMenu` `systemMenu`), drag regions (`setDragRegions`) |
+| `window:state` event | position / size / maximized / fullscreen / focus changed (coalesced at 60 ms); fields include `visible focused alwaysOnTop resizable` |
 | `window:closerequest` event | Emitted before closing when `onCloseRequest()` is registered; call `confirmClose()` to proceed |
-| `window:state` event | maximized / fullscreen / geometry changed (coalesced at 60 ms) |
 | `window:menu` event | a native menu item was chosen: `{requestId, id}` |
 | `AxonShell.init()` | wire `data-axon-drag`, `data-axon-window` and the two events above |
 | `AxonShell.drag.refresh()` | re-report drag regions after a layout change |
-| `AxonShell.menu.native(spec)` | ask the host for a native menu (only PySide6 declares `window.menu`; `{id,label,shortcut?,kind?:separator/check/radio,checked?,disabled?,items?}`) |
+| `AxonShell.menu.native(spec)` | ask the host for a native menu (available when the host declares `window.menu`; `{id,label,shortcut?,kind?:separator/check/radio,checked?,disabled?,items?}`) |
 
 You can skip `shell.js` entirely and call `Axon.Window` directly — it is just a controller:
 
@@ -112,10 +140,31 @@ await Axon.Window.resizeTo(1200, 800);
 const frame = await Axon.Window.frame();
 ```
 
-## Per-platform behaviour
+## How each host moves the window
 
-- **Windows (PySide6 host)**: Python answers `WM_NCHITTEST` — reported regions become `HTCAPTION`, 6 px borders become `HTLEFT/HTRIGHT/HTTOP/...`. Dragging, double-click maximize, snapping and resizing are all OS behaviour.
-- **Linux / macOS**: `startSystemMove()` first; otherwise `shell.js` falls back to pointer deltas plus eight invisible resize hot zones.
+<HostTabs>
+<template #pyside6>
+
+- **Windows**: Python answers `WM_NCHITTEST` — reported regions become `HTCAPTION`, 6 px borders become `HTLEFT/HTRIGHT/HTTOP/...`. Dragging, double-click maximize, snapping and resizing are all OS behaviour, with no JS-driven lag.
+- **Linux / macOS**: `startSystemMove()` first; when unsupported, `shell.js` falls back to pointer deltas + `moveTo/resizeTo`, with eight invisible resize hot zones.
+
+</template>
+<template #pywebview>
+
+Frameless windows use pywebview's native option; `shell.js` reports drag regions and drags/resizes with pointer deltas + `moveTo/resizeTo` (the host does not declare `window.drag`).
+
+</template>
+<template #tauri>
+
+The host has no frameless / drag-region primitives; set window appearance with Tauri's own window config.
+
+</template>
+<template #mygo>
+
+The host has no frameless / drag-region primitives; set window appearance with `mygo.WindowOptions` when opening the window.
+
+</template>
+</HostTabs>
 
 So you only mark the drag regions; you never write `-webkit-app-region` (no host understands it anyway).
 

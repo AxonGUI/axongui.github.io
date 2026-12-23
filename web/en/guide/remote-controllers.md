@@ -173,20 +173,39 @@ methods/properties self-description), then answers `call` / `get` / `set` with `
 
 - Only "Python host + external controller". Letting another language own the window (replacing
   PySide6) is out of scope.
-- How it is attached depends on the host: a Python host (PySide6 / pywebview) registers it explicitly
-  with `AxonController.register(RemoteController(…))`; the Tauri host attaches one out-of-process
-  controller through the `AXON_REMOTE="command args…"` environment variable (see the
-  [host-side API](/en/api/python)). All four hosts support out-of-process controllers.
+- How it is attached depends on the host:
+
+<HostTabs>
+<template #pyside6>
+
+Register it explicitly in the Python host: `AxonController.register(RemoteController(…))` (see the [host-side API](/en/api/python)).
+
+</template>
+<template #pywebview>
+
+Register it explicitly in the Python host: `AxonController.register(RemoteController(…))` (see the [host-side API](/en/api/python)).
+
+</template>
+<template #tauri>
+
+Attach one out-of-process controller with the `AXON_REMOTE="command args…"` environment variable (see the [host-side API](/en/api/python)).
+
+</template>
+<template #mygo>
+
+Use the `AXON_REMOTE="command args…"` environment variable, or call `host.Kernel().SpawnRemote(command, args, env)` in your app.
+
+</template>
+</HostTabs>
+
 - Every property read/write is a round trip; for hot small properties prefer one method call.
-- Events (`AxonEvent`) are still published host-side (Python `dispatch_js_event`, or driven from the page
-  on Tauri); subscribing from an external controller comes later.
+- Events (`AxonEvent`) are still published host-side (see [Events](/en/examples/event) for each host); subscribing from an external controller comes later.
 
 ## Troubleshooting
 
 - Startup timeout: run the command by hand and make sure the first line is `hello`. The first
   `go run` compiles, so it can be slow — raise `timeout` or use a compiled binary.
-- Name mismatch: the name in `hello` is the frontend's `Axon.<name>`; the first argument to
-  `RemoteController` must match it.
+- Name mismatch: the name in `hello` is the frontend's `Axon.<name>`; the first argument when registering on the host side must match it.
 - Version mismatch: the error carries both versions; upgrade either the SDK or the host.
 - To check the wire format: `npx axon-conformance node echo.mjs`
   (for Go add `AXON_CONFORMANCE_PROFILE=go` and use `go -C sdk/go run ./echo`). The suite does

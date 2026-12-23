@@ -9,13 +9,9 @@ Controller methods **do not run on the Qt main thread** — a plain `def` runs o
 `AxonMagicGUI` solves exactly that: it sends a function back to the Qt main thread and returns the result as
 a `Future`. Call it from anywhere — a worker thread, the event loop, a timer.
 
-**Only the PySide6 host has `AxonMagicGUI`** (it relies on Qt's `QApplication` event loop); the pywebview host has
-no counterpart, and the Tauri host side is Rust with no Qt main thread. See the host-side tabs below.
+**This page applies only to the PySide6 host**: `AxonMagicGUI` relies on Qt's `QApplication` event loop; other hosts have no Qt main thread and do not need this capability.
 
 ## Host side
-
-<LangTabs>
-<template #python>
 
 ```python [controller.py]
 from PySide6.QtCore import QThread
@@ -38,18 +34,6 @@ class DemoController:
         return AxonMagicGUI.run(on_main).result(5)
 ```
 
-PySide6-only: the pywebview host has no `AxonMagicGUI` (`AxonMagicGUI()` needs a `QApplication`).
-
-</template>
-<template #rust>
-
-The Tauri host side is Rust: there is no Qt main thread and no `AxonMagicGUI` counterpart. Blocking work inside a
-Rust controller does not freeze Tauri's UI thread; use JS-side `Axon.window()` or Tauri's own window API in
-`src-tauri` when you need to touch a window.
-
-</template>
-</LangTabs>
-
 ## Web side
 
 ```js twoslash [app.js]
@@ -64,7 +48,7 @@ const onMainThread = await Axon.DemoController.ask();
 
 <LiveDemo id="magicgui" />
 
-The "▶ Run" button on this example only appears in the PySide6 host: `AxonMagicGUI` is Qt-only, so the pywebview and Tauri clients hide it.
+The "▶ Run" button on this example only appears in the PySide6 host.
 
 
 ::: warning Initialise it first

@@ -29,14 +29,27 @@ store.prop("theme").set("dark")
 print(store.prop("theme").value)
 ```
 
-The Python tab applies to both PySide6 and pywebview.
-
 </template>
 <template #rust>
 
 The Tauri host keeps a store table under the same `__AxonStore_<id>__` controller name, but the Rust SDK
 does not expose a host-side read/write API yet. `AxonStore` on the JS side keeps working; to take part
-from the host side use a Python host, or route it through a Rust controller method / property.
+from the host side route it through a Rust controller method / property, or use another host tab.
+
+</template>
+<template #go>
+
+```go [main.go]
+host, err := axonmygo.New(axonmygo.WebRootFromEnv("../web/dist"), &DemoController{})
+if err != nil {
+	panic(err)
+}
+
+host.StoreWrite("docs-store", "user", "travis")   // write: synced to pages holding a store of the same name
+fmt.Println(host.StoreRead("docs-store", "user")) // read: local cache
+```
+
+The Go host provides `StoreRead(id, key)` / `StoreWrite(id, key, value)`; writes push `setFromPeer` to windows holding that store.
 
 </template>
 </LangTabs>
@@ -54,10 +67,10 @@ import { AxonStore } from "axon-gui";
 const store = new AxonStore("docs-store");   // the name must match the host side
 
 store.set("user", "travis");                 // write: synchronised to the host
-store.get("user").get();                     // read: local cache
+store.get("user");                          // read: local cache (same name and meaning on both sides, both are values)
 
 // after the host writes, reading sees its value
-const theme = store.get("theme").get();
+const theme = store.get("theme");
 ```
 
 <LiveDemo id="store" />
