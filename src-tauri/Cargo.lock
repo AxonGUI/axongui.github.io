@@ -109,7 +109,7 @@ dependencies = [
 
 [[package]]
 name = "axon-docs-client"
-version = "0.5.28"
+version = "0.5.29"
 dependencies = [
  "axon-controller",
  "axon-tauri-host",

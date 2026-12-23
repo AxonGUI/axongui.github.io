@@ -1,6 +1,6 @@
 [package]
 name = "axon-docs-client"
-version = "0.5.28"
+version = "0.5.29"
 edition = "2021"
 description = "AxonDocs 文档站客户端（Rust / Tauri 宿主）"
 license = "MIT"
