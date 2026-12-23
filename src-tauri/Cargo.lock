@@ -88,7 +88,7 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 [[package]]
 name = "axon-controller"
 version = "0.1.0"
-source = "git+https://github.com/AxonGUI/Axon?tag=v7.0.0#fd9d1b7030b6f3d66be6b07e399dc0ab0025971e"
+source = "git+https://github.com/AxonGUI/Axon?tag=v7.1.0#013f283e7ced31f4f6b7e6e2a02ee5b69554e910"
 dependencies = [
  "axon-controller-macros",
  "base64 0.22.1",
@@ -100,7 +100,7 @@ dependencies = [
 [[package]]
 name = "axon-controller-macros"
 version = "0.1.0"
-source = "git+https://github.com/AxonGUI/Axon?tag=v7.0.0#fd9d1b7030b6f3d66be6b07e399dc0ab0025971e"
+source = "git+https://github.com/AxonGUI/Axon?tag=v7.1.0#013f283e7ced31f4f6b7e6e2a02ee5b69554e910"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -121,7 +121,7 @@ dependencies = [
 [[package]]
 name = "axon-tauri-host"
 version = "0.1.0"
-source = "git+https://github.com/AxonGUI/Axon?tag=v7.0.0#fd9d1b7030b6f3d66be6b07e399dc0ab0025971e"
+source = "git+https://github.com/AxonGUI/Axon?tag=v7.1.0#013f283e7ced31f4f6b7e6e2a02ee5b69554e910"
 dependencies = [
  "axon-controller",
  "base64 0.22.1",
