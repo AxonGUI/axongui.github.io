@@ -207,27 +207,27 @@ export default defineConfig({
 <HostTabs>
 <template #pyside6>
 
-The 3 framework templates (Vue / React / Angular) ship:
+The 3 framework templates (Vue / React / Angular) ship. Vue / React regenerate automatically on `npm run dev` via the Vite plugin; Angular uses the `web/scripts/axon-dev.mjs` wrapper for `npm run dev` / `npm start` (regenerates on start and on save).
 
 ```bash
-npm run types        # regenerate
+npm run types        # manual regenerate
 npm run types:check  # verify (used by CI)
 ```
 
 </template>
 <template #pywebview>
 
-All 4 pywebview templates (Vue / React / Angular / vanilla) ship:
+All 4 pywebview templates (Vue / React / Angular / vanilla) ship; every `npm run dev` regenerates on start and on save (vanilla uses the Vite plugin, Angular uses the wrapper).
 
 ```bash
-npm run types        # regenerate
+npm run types        # manual regenerate
 npm run types:check  # verify (used by CI)
 ```
 
 </template>
 <template #tauri>
 
-The 3 Tauri templates keep controllers in Rust. `npm run types` scans `src-tauri/src` and regenerates
+The 3 Tauri templates keep controllers in Rust. `npm run dev` regenerates automatically (Vite plugin for Vue / React, wrapper for Angular). `npm run types` scans `src-tauri/src` and regenerates
 `web/src/axon.generated.ts`; it also writes `src-tauri/src/axon_generated.rs`, and the template's `main.rs` already has
 `mod axon_generated;`.
 
@@ -239,7 +239,7 @@ npm run types:check
 </template>
 <template #mygo>
 
-The 3 MyGo templates keep controllers in Go. `npm run types` scans `host/` and regenerates `web/src/axon.generated.ts`;
+The 3 MyGo templates keep controllers in Go. `npm run dev` regenerates automatically (Vite plugin for Vue / React, wrapper for Angular). `npm run types` scans `host/` and regenerates `web/src/axon.generated.ts`;
 it also writes `host/axon_generated.go`.
 
 ```bash
@@ -250,9 +250,8 @@ npm run types:check
 </template>
 </HostTabs>
 
-::: tip `vite build` does not run the generator
-It needs a Python environment and builds should not. The plugin only attaches to `serve`; builds use the committed
-generated file, and CI catches drift with `--check`.
+::: tip Automatic by default, no generator during build
+Every template entry registers a sample frontend controller `Page`, so both directions are non-empty out of the box. `vite build` / `npm run build` never runs the generator (it needs a Python environment and builds should not); development regenerates on `npm run dev`, builds use the committed generated files, and CI catches drift with `--check`. Both the plugin and the CLI ignore their own outputs, so regeneration cannot loop.
 :::
 
 ## Reverse direction: calling frontend code from Python / Rust / Go

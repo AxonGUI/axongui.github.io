@@ -210,27 +210,27 @@ axon-gui types --check
 <HostTabs>
 <template #pyside6>
 
-3 套框架模板（Vue / React / Angular）都已经带好：
+3 套框架模板（Vue / React / Angular）都已经带好。Vue / React 的 `npm run dev` 由 Vite 插件自动重生成；Angular 的 `npm run dev` / `npm start` 通过 `web/scripts/axon-dev.mjs` 在启动和保存时自动重生成。
 
 ```bash
-npm run types        # 重新生成
+npm run types        # 手动重新生成
 npm run types:check  # 校验（CI 用）
 ```
 
 </template>
 <template #pywebview>
 
-pywebview 的 4 套模板（Vue / React / Angular / vanilla）都已经带好：
+pywebview 的 4 套模板（Vue / React / Angular / vanilla）都已经带好，`npm run dev` 都会在启动和保存时自动重生成（vanilla 用 Vite 插件，Angular 用包装脚本）：
 
 ```bash
-npm run types        # 重新生成
+npm run types        # 手动重新生成
 npm run types:check  # 校验（CI 用）
 ```
 
 </template>
 <template #tauri>
 
-3 套 Tauri 模板的控制器写在 Rust 里，`npm run types` 会扫描 `src-tauri/src` 并重新生成 `web/src/axon.generated.ts`；同时生成 `src-tauri/src/axon_generated.rs`，模板的 `main.rs` 已经 `mod axon_generated;`。
+3 套 Tauri 模板的控制器写在 Rust 里，`npm run dev` 会自动重新生成（Vue / React 用 Vite 插件，Angular 用包装脚本）。`npm run types` 会扫描 `src-tauri/src` 并重新生成 `web/src/axon.generated.ts`；同时生成 `src-tauri/src/axon_generated.rs`，模板的 `main.rs` 已经 `mod axon_generated;`。
 
 ```bash
 npm run types
@@ -240,7 +240,7 @@ npm run types:check
 </template>
 <template #mygo>
 
-3 套 MyGo 模板的控制器写在 Go 里，`npm run types` 会扫描 `host/` 并重新生成 `web/src/axon.generated.ts`；同时生成 `host/axon_generated.go`。
+3 套 MyGo 模板的控制器写在 Go 里，`npm run dev` 会自动重新生成（Vue / React 用 Vite 插件，Angular 用包装脚本）。`npm run types` 会扫描 `host/` 并重新生成 `web/src/axon.generated.ts`；同时生成 `host/axon_generated.go`。
 
 ```bash
 npm run types
@@ -250,8 +250,8 @@ npm run types:check
 </template>
 </HostTabs>
 
-::: tip `vite build` 不跑生成器
-生成器要 Python 环境，构建不该依赖它。插件只挂在 `serve` 上；构建走已提交的生成物，CI 用 `--check` 兜住漂移。
+::: tip 默认自动、构建不跑生成器
+13 套模板的入口都注册了一个示例前端控制器 `Page`，所以两端生成物开箱非空。`vite build` / `npm run build` 不跑生成器（生成器要 Python 环境，构建不该依赖它）；开发时 `npm run dev` 自动生成，构建走已提交的生成物，CI 用 `--check` 兜住漂移。插件和 CLI 都会忽略自己写出的文件，不会因为重新生成而循环触发。
 :::
 
 ## 反向：从 Python / Rust / Go 调前端
