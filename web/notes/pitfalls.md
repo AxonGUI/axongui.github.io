@@ -1,10 +1,18 @@
+## Vite 开发时类型生成死循环（7.1.0 / npm 3.1.0 及以下）
+
+**症状**：模板 `npm run dev`（Vite）启动后终端不断刷 `[types] 写入 .../axon.generated.ts`，CPU 升高、页面不再响应。
+
+**根因**：`axon-gui/vite-plugin` 监听 `.ts` / `.py` 变化时没有排除生成器写出的文件；生成器每次运行都会重写文件（mtime 改变），于是再次触发插件，形成无限循环。
+
+**修法**：升级到 `axon-gui>=7.1.1`（npm `^3.1.1`）。插件会忽略 `axon.generated.ts` / `js_controllers.py` / `axon_generated.rs` / `axon_generated.go`，`axon-gui types` 也不重写内容未变化的文件；`npm run types` / `npm run types:check` 继续可用。
+
 ## 类型生成只认 Python（7.1.0 及以下）
 
 **症状**：Tauri 项目的 Rust 控制器、MyGo 项目的 Go 控制器在前端 `Axon.Xxx` 没有补全；`axon-gui types` 不会生成 `src-tauri/src/axon_generated.rs` / `host/axon_generated.go`，前端 `AxonController.register` 的控制器也没有对应的 Rust/Go 调用客户端；或者生成后 Rust 报 `file not found for module axon_generated`。
 
 **根因**：7.1.0 之前 `axon-gui types` 只扫 Python 控制器，且 JS→Rust / JS→Go 客户端不存在；Rust 模块文件默认名是 `axon_generated.rs`，需要在 `main.rs` 写 `mod axon_generated;`。
 
-**修法**：升级到 `axon-gui>=7.1.0`（npm `^3.1.0`；Rust 依赖 tag `v7.1.0`）。`axon-gui types` 会自动探测 `controller/`、`src-tauri/src`、`host/` 与前端源码，也可用 `--only auto|ts|py|rust|go|both|all` 指定方向；生成后在 Tauri 的 `src-tauri/src/main.rs` 加 `mod axon_generated;`，模板都带 `npm run types` / `npm run types:check`。
+**修法**：升级到 `axon-gui>=7.1.1`（npm `^3.1.1`；Rust 依赖 tag `v7.1.1`）。`axon-gui types` 会自动探测 `controller/`、`src-tauri/src`、`host/` 与前端源码，也可用 `--only auto|ts|py|rust|go|both|all` 指定方向；生成后在 Tauri 的 `src-tauri/src/main.rs` 加 `mod axon_generated;`，模板都带 `npm run types` / `npm run types:check`。
 
 ## Python 分发布局与 Qt 入口迁移（6.0.20 及以下）
 
