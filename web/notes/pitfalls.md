@@ -1,15 +1,21 @@
-## `axon-mcp` 不是 AxonGUI 的包（7.2.0）
+## `axon-mcp` 不是 AxonGUI 的包（7.2.0–7.3.0）
 
 **症状**：`pip install axon-mcp` 装到的是别人发布的同名项目，导入报错或没有 `--app` 参数。
 
 **根因**：PyPI 上 `axon-mcp` 已被无关项目占用。
 
-**修法**：MCP 适配包叫 `axon-gui-mcp`（模块 `axon_gui_mcp`，命令 `axon-gui-mcp`）：
+**修法**：MCP 适配在 `axon.mcp`，安装 extra 后用内置命令：
 
 ```bash
-pip install "axon-gui[qt]" axon-gui-mcp
-axon-gui-mcp --app myapp:Files --transport stdio
+pip install "axon-gui[qt,mcp]"
+axon-gui mcp --app myapp:Files --transport stdio
 ```
+
+## MCP 适配并入主包（7.3.0）
+
+**症状**：`pip install axon-gui-mcp` 失败（7.2.0 的独立包未发布），或升级后 `from axon_gui_mcp import ...` / `python -m axon_gui_mcp` 找不到模块。
+
+**修法**：安装 `pip install "axon-gui[mcp]"`（或 `"axon-gui[qt,mcp]"`），用 `axon-gui mcp --app ...` 启动；`axon-gui-mcp` 命令与 `python -m axon.mcp` 仍可用。`axon-gui` 默认安装仍不依赖 Qt/pywebview 宿主。
 
 ## Vite 开发时类型生成死循环（7.1.0 / npm 3.1.0 及以下）
 

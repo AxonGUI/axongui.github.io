@@ -735,6 +735,11 @@ Tauri（Rust）宿主的开窗冒烟同样在三处各通过一次（`SMOKE PASS
 - caps 仍 6 项（`asset` / `codec` / `window.control` / `window.multi` / `window.screens` / `window.frameless`）；`window.drag` / `window.menu` / `tray` 不声明。
 - 读数（本机 Linux，`axon-gui` 6.0.15，2026-12-16）：web **76 / 76**、pywebview 验证台 **74 / 74**、多窗口 **37 / 37**、崩溃断线 20 / 20、媒体 11 / 11、caps 契约 4 / 4、pywebview 宿主分派 18 / 18、pywebview 冒烟 15 / 15；`axon-shell` `tests/verify.py` Qt 24 条（1 SKIP：原生菜单仅 Windows）、`tests/verify_pywebview.py` **29 / 29**（真实 WebKitGTK + openbox）。
 
+## 7.3.0：MCP 适配并入主包 `axon-gui[mcp]`
+
+- 把 MCP 协议/传输/鉴权/审计从独立 `axon-gui-mcp` 包迁入 `axon.mcp`；新增 `mcp` extra（`pip install "axon-gui[mcp]"`）与 `axon-gui mcp` 入口，保留 `axon-gui-mcp` 命令。
+- 读数（本机 Linux，`axon-gui` 7.3.0）：`tests/test_tools.py` 10/10、`tests/test_mcp.py` 11/11；`mypy --strict`（45 文件）、`pyright` 0 错误；`axon-gui mcp` stdio 冒烟通过。wheel 元数据含 `Provides-Extra: mcp` 且打包 `axon/mcp/*`。
+
 ## 7.2.0：控制器工具投影层与可选 MCP 适配包
 
 - `axon.tools`：`@tool`、`ToolRegistry`、参数 Schema、超时/取消/进度、输出截断与 `ToolResult.structured`。

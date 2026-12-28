@@ -1,12 +1,12 @@
 # Expose controller methods as MCP tools
 
-Add `@tool` to a method on an Axon controller, and the optional `axon-gui-mcp` package can expose it
+Add `@tool` to a method on an Axon controller, and the optional MCP adapter (`axon-gui[mcp]`) can expose it
 to [Model Context Protocol](https://modelcontextprotocol.io/) clients (Claude Desktop, IDEs, …).
 The tool id, input JSON Schema, description and read-only/dangerous annotations are derived from the
 method signature and type hints — there is no second schema to maintain.
 
 ```bash
-pip install "axon-gui[qt]" axon-gui-mcp
+pip install "axon-gui[qt,mcp]"
 ```
 
 ```python
@@ -24,8 +24,8 @@ Start the server (stdio by default for desktop MCP clients; `--transport http` s
 HTTP endpoint):
 
 ```bash
-axon-gui-mcp --app myapp:Files --transport stdio
-axon-gui-mcp --app myapp:make_registry --transport http --port 8765
+axon-gui mcp --app myapp:Files --transport stdio
+axon-gui mcp --app myapp:make_registry --transport http --port 8765
 ```
 
 `--app` accepts a controller instance, controller class, `ToolRegistry`, a factory returning any of
