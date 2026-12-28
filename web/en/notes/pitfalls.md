@@ -1,15 +1,21 @@
-## `axon-mcp` is not the AxonGUI package (7.2.0)
+## `axon-mcp` is not the AxonGUI package (7.2.0–7.3.0)
 
 **Symptom**: `pip install axon-mcp` installs an unrelated project with the same name, so imports fail or there is no `--app` option.
 
 **Cause**: `axon-mcp` is taken on PyPI by an unrelated project.
 
-**Fix**: the MCP adapter is `axon-gui-mcp` (module `axon_gui_mcp`, command `axon-gui-mcp`):
+**Fix**: the MCP adapter lives in `axon.mcp`; install the extra and use the built-in command:
 
 ```bash
-pip install "axon-gui[qt]" axon-gui-mcp
-axon-gui-mcp --app myapp:Files --transport stdio
+pip install "axon-gui[qt,mcp]"
+axon-gui mcp --app myapp:Files --transport stdio
 ```
+
+## MCP adapter moved into the main package (7.3.0)
+
+**Symptom**: `pip install axon-gui-mcp` fails (the 7.2.0 standalone package was never published), or `from axon_gui_mcp import ...` / `python -m axon_gui_mcp` fails after upgrading.
+
+**Fix**: install `pip install "axon-gui[mcp]"` (or `"axon-gui[qt,mcp]"`) and use `axon-gui mcp --app ...`; the `axon-gui-mcp` command and `python -m axon.mcp` remain available. `axon-gui` itself still has no Qt/pywebview host dependency.
 
 ## Vite type generation loops forever in development (7.1.0 / npm 3.1.0 and earlier)
 

@@ -1,11 +1,11 @@
 # 把控制器方法暴露为 MCP 工具
 
-Axon 控制器里的方法加一个 `@tool`，就能通过可选的 `axon-gui-mcp` 包暴露给支持
+Axon 控制器里的方法加一个 `@tool`，就能通过可选的 MCP 适配（`axon-gui[mcp]`）暴露给支持
 [Model Context Protocol](https://modelcontextprotocol.io/) 的客户端（Claude Desktop、IDE 等）。
 工具 id、参数 JSON Schema、描述与只读/危险注解都从方法签名和类型注解推导，不用再维护一份 schema。
 
 ```bash
-pip install "axon-gui[qt]" axon-gui-mcp
+pip install "axon-gui[qt,mcp]"
 ```
 
 ```python
@@ -22,8 +22,8 @@ class Files:
 启动服务（stdio 默认，适合桌面 MCP 客户端；也可以 `--transport http` 走本地回环 HTTP）：
 
 ```bash
-axon-gui-mcp --app myapp:Files --transport stdio
-axon-gui-mcp --app myapp:make_registry --transport http --port 8765
+axon-gui mcp --app myapp:Files --transport stdio
+axon-gui mcp --app myapp:make_registry --transport http --port 8765
 ```
 
 `--app` 可以是控制器实例、控制器类、`ToolRegistry`、返回它们的函数，或控制器列表。
