@@ -1,3 +1,16 @@
+## `axon-mcp` is not the AxonGUI package (7.2.0)
+
+**Symptom**: `pip install axon-mcp` installs an unrelated project with the same name, so imports fail or there is no `--app` option.
+
+**Cause**: `axon-mcp` is taken on PyPI by an unrelated project.
+
+**Fix**: the MCP adapter is `axon-gui-mcp` (module `axon_gui_mcp`, command `axon-gui-mcp`):
+
+```bash
+pip install "axon-gui[qt]" axon-gui-mcp
+axon-gui-mcp --app myapp:Files --transport stdio
+```
+
 ## Vite type generation loops forever in development (7.1.0 / npm 3.1.0 and earlier)
 
 **Symptom**: after starting a template's `npm run dev` (Vite), the terminal keeps printing `[types] 写入 .../axon.generated.ts`, CPU climbs, and the page stops responding.

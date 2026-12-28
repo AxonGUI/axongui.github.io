@@ -1,3 +1,16 @@
+## `axon-mcp` 不是 AxonGUI 的包（7.2.0）
+
+**症状**：`pip install axon-mcp` 装到的是别人发布的同名项目，导入报错或没有 `--app` 参数。
+
+**根因**：PyPI 上 `axon-mcp` 已被无关项目占用。
+
+**修法**：MCP 适配包叫 `axon-gui-mcp`（模块 `axon_gui_mcp`，命令 `axon-gui-mcp`）：
+
+```bash
+pip install "axon-gui[qt]" axon-gui-mcp
+axon-gui-mcp --app myapp:Files --transport stdio
+```
+
 ## Vite 开发时类型生成死循环（7.1.0 / npm 3.1.0 及以下）
 
 **症状**：模板 `npm run dev`（Vite）启动后终端不断刷 `[types] 写入 .../axon.generated.ts`，CPU 升高、页面不再响应。
