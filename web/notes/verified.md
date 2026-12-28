@@ -734,3 +734,9 @@ Tauri（Rust）宿主的开窗冒烟同样在三处各通过一次（`SMOKE PASS
 - 修 pywebview 关窗挂死：等前端 api Promise settle（`window.__axonHandleReplies`）再 `window.destroy()`，closing 期间 `_push` 跳过 `evaluate_js`。
 - caps 仍 6 项（`asset` / `codec` / `window.control` / `window.multi` / `window.screens` / `window.frameless`）；`window.drag` / `window.menu` / `tray` 不声明。
 - 读数（本机 Linux，`axon-gui` 6.0.15，2026-12-16）：web **76 / 76**、pywebview 验证台 **74 / 74**、多窗口 **37 / 37**、崩溃断线 20 / 20、媒体 11 / 11、caps 契约 4 / 4、pywebview 宿主分派 18 / 18、pywebview 冒烟 15 / 15；`axon-shell` `tests/verify.py` Qt 24 条（1 SKIP：原生菜单仅 Windows）、`tests/verify_pywebview.py` **29 / 29**（真实 WebKitGTK + openbox）。
+
+## 7.2.0：控制器工具投影层与可选 MCP 适配包
+
+- `axon.tools`：`@tool`、`ToolRegistry`、参数 Schema、超时/取消/进度、输出截断与 `ToolResult.structured`。
+- 可选包 `axon-gui-mcp`：stdio / 本地 HTTP MCP 服务，Bearer 鉴权、`dangerous` 策略与 JSONL 审计；`@tool` 方法自动进入 `tools/list`。
+- 读数（本机 Linux，`axon-gui` 7.2.0）：`tests/test_tools.py` 10/10、`mcp/tests/test_mcp.py` 11/11；`mypy --strict`（39 文件 + MCP 6 文件）、`pyright` 0 错误；CLI stdio 冒烟通过。

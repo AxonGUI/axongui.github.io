@@ -396,3 +396,9 @@ Regression: `accept_skeleton.py` 26 / 26 (AxonOps's `bridge.ts` now awaits the c
 - Fixed a pywebview close hang: wait for the front-end api Promise to settle (`window.__axonHandleReplies`) before `window.destroy()`, and skip `evaluate_js` in `_push` while closing.
 - caps stay at 6 (`asset` / `codec` / `window.control` / `window.multi` / `window.screens` / `window.frameless`); `window.drag` / `window.menu` / `tray` are not declared.
 - Readings (local Linux, `axon-gui` 6.0.15, 2026-12-16): web **76 / 76**, pywebview harness **74 / 74**, multi-window **37 / 37**, resilience 20 / 20, media 11 / 11, caps contract 4 / 4, pywebview host dispatch 18 / 18, pywebview smoke 15 / 15; `axon-shell` `tests/verify.py` Qt 24 checks (1 SKIP: the native menu item is Windows-only) and `tests/verify_pywebview.py` **29 / 29** (real WebKitGTK + openbox).
+
+## 7.2.0: controller tool projection and optional MCP adapter
+
+- `axon.tools`: `@tool`, `ToolRegistry`, argument schemas, timeouts/cancellation/progress, output truncation and `ToolResult.structured`.
+- Optional `axon-gui-mcp`: stdio / local HTTP MCP server with Bearer auth, `dangerous` policy and JSONL audit; `@tool` methods appear in `tools/list`.
+- Readings (local Linux, `axon-gui` 7.2.0): `tests/test_tools.py` 10/10, `mcp/tests/test_mcp.py` 11/11; `mypy --strict` (39 files + 6 MCP files), `pyright` 0 errors; CLI stdio smoke passed.
